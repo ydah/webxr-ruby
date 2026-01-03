@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+module WebXR
+  # XRInputSourceEvent - Event for input source actions (select, squeeze)
+  class InputSourceEvent < SessionEvent
+    # Get the input source that triggered this event
+    # @return [InputSource]
+    def input_source
+      InputSource.new(js_prop(:inputSource))
+    end
+
+    # Get the frame at the time of the event
+    # @return [Frame]
+    def frame
+      Frame.new(js_prop(:frame))
+    end
+
+    # Convenience method to get the handedness
+    # @return [String] "none", "left", or "right"
+    def handedness
+      input_source.handedness
+    end
+
+    # Check if this event is from the left controller
+    # @return [Boolean]
+    def left?
+      input_source.left?
+    end
+
+    # Check if this event is from the right controller
+    # @return [Boolean]
+    def right?
+      input_source.right?
+    end
+
+    # Get the pose of the input source at the time of the event
+    # @param reference_space [ReferenceSpace] The reference space
+    # @return [Pose, nil]
+    def pose(reference_space)
+      frame.pose(input_source.target_ray_space, reference_space)
+    end
+
+    # Get the grip pose of the input source at the time of the event
+    # @param reference_space [ReferenceSpace] The reference space
+    # @return [Pose, nil]
+    def grip_pose(reference_space)
+      grip = input_source.grip_space
+      return nil if grip.nil?
+
+      frame.pose(grip, reference_space)
+    end
+  end
+end

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebXR Ruby - AR Hit Test Demo</title>
+  <style>
+    body {
+      margin: 0;
+      background: #1a1a2e;
+      color: white;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    h1 { color: #e94560; }
+    #xr-canvas {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: none;
+    }
+    .container {
+      text-align: center;
+      padding: 2rem;
+    }
+    button {
+      background: #e94560;
+      color: white;
+      border: none;
+      padding: 1rem 2rem;
+      font-size: 1.2rem;
+      border-radius: 8px;
+      cursor: pointer;
+      margin: 0.5rem;
+      transition: background 0.3s;
+    }
+    button:hover { background: #ff6b6b; }
+    button:disabled {
+      background: #444;
+      cursor: not-allowed;
+    }
+    #status {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: rgba(255,255,255,0.1);
+      border-radius: 8px;
+    }
+    #log {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: #0f0f23;
+      border-radius: 8px;
+      text-align: left;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 0.85rem;
+      width: 80%;
+      max-width: 600px;
+    }
+    .log-entry { margin: 0.25rem 0; }
+    .log-info { color: #4ecdc4; }
+    .log-warn { color: #ffe66d; }
+    .log-error { color: #ff6b6b; }
+  </style>
+</head>
+<body>
+  <canvas id="xr-canvas"></canvas>
+
+  <div class="container" id="ui">
+    <h1>WebXR Ruby - AR Demo</h1>
+    <p>AR Hit Test and Anchor Placement</p>
+
+    <div id="status">Checking WebXR support...</div>
+
+    <div id="buttons" style="display: none;">
+      <button id="ar-btn" disabled>Start AR Session</button>
+    </div>
+
+    <div id="log"></div>
+  </div>
+
+  <script type="module">
+    const statusDiv = document.getElementById("status");
+    const buttonsDiv = document.getElementById("buttons");
+    const arBtn = document.getElementById("ar-btn");
+    const logDiv = document.getElementById("log");
+
+    function log(message, type = "info") {
+      const entry = document.createElement("div");
+      entry.className = `log-entry log-${type}`;
+      const time = new Date().toLocaleTimeString();
+      entry.textContent = `[${time}] ${message}`;
+      logDiv.appendChild(entry);
+      logDiv.scrollTop = logDiv.scrollHeight;
+      console.log(message);
+    }
+
+    async function main() {
+      try {
+        log("Initializing AR demo...");
+
+        buttonsDiv.style.display = "block";
+
+        // Check WebXR availability
+        if (!navigator.xr) {
+          statusDiv.textContent = "WebXR is not supported in this browser";
+          log("WebXR not available", "error");
+          return;
+        }
+
+        log("WebXR API detected");
+
+        // Check AR support
+        const arSupported = await navigator.xr.isSessionSupported("immersive-ar");
+        if (arSupported) {
+          arBtn.disabled = false;
+          log("Immersive AR supported");
+          statusDiv.textContent = "AR is supported! Click the button to start.";
+        } else {
+          log("Immersive AR not supported on this device", "warn");
+          statusDiv.textContent = "AR is not supported on this device";
+        }
+
+        // AR button handler
+        arBtn.addEventListener("click", async () => {
+          try {
+            log("Requesting AR session...");
+            arBtn.disabled = true;
+
+            const session = await navigator.xr.requestSession("immersive-ar", {
+              requiredFeatures: ["local", "hit-test"]
+            });
+
+            log(`AR session started: ${session.mode}`);
+            statusDiv.textContent = "AR session active - tap surfaces to place objects";
+
+            // Get reference spaces
+            const localSpace = await session.requestReferenceSpace("local");
+            const viewerSpace = await session.requestReferenceSpace("viewer");
+
+            log("Reference spaces acquired");
+
+            // Request hit test source
+            const hitTestSource = await session.requestHitTestSource({ space: viewerSpace });
+            log("Hit test source created");
+
+            // Setup WebGL
+            const canvas = document.getElementById("xr-canvas");
+            canvas.style.display = "block";
+            const gl = canvas.getContext("webgl2", { xrCompatible: true });
+
+            const layer = new XRWebGLLayer(session, gl, { alpha: true });
+            session.updateRenderState({ baseLayer: layer });
+
+            log(`Framebuffer: ${layer.framebufferWidth}x${layer.framebufferHeight}`);
+
+            // Track anchors
+            const anchors = [];
+
+            // Handle select events
+            session.addEventListener("select", async (event) => {
+              const frame = event.frame;
+              const results = frame.getHitTestResults(hitTestSource);
+
+              if (results.length > 0) {
+                const hit = results[0];
+                const pose = hit.getPose(localSpace);
+
+                if (pose) {
+                  const pos = pose.transform.position;
+                  log(`Tap at: (${pos.x.toFixed(3)}, ${pos.y.toFixed(3)}, ${pos.z.toFixed(3)})`);
+
+                  try {
+                    const anchor = await hit.createAnchor();
+                    anchors.push(anchor);
+                    log(`Created anchor #${anchors.length}`, "info");
+                  } catch (e) {
+                    log(`Failed to create anchor: ${e.message}`, "error");
+                  }
+                }
+              }
+            });
+
+            // Render loop
+            let frameCount = 0;
+            session.requestAnimationFrame(function onFrame(time, frame) {
+              session.requestAnimationFrame(onFrame);
+              frameCount++;
+
+              const pose = frame.getViewerPose(localSpace);
+              if (!pose) return;
+
+              gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+              gl.clearColor(0, 0, 0, 0);
+              gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+              // Render views
+              for (const view of pose.views) {
+                const viewport = layer.getViewport(view);
+                gl.viewport(viewport.x, viewport.y, viewport.width, viewport.height);
+              }
+            });
+
+            // Handle session end
+            session.addEventListener("end", () => {
+              log(`Session ended. Total anchors: ${anchors.length}`);
+              statusDiv.textContent = "AR session ended";
+              canvas.style.display = "none";
+              arBtn.disabled = false;
+
+              // Clean up
+              hitTestSource.cancel();
+              anchors.forEach(a => a.delete());
+            });
+
+          } catch (e) {
+            log(`Error: ${e.message}`, "error");
+            arBtn.disabled = false;
+          }
+        });
+
+      } catch (e) {
+        statusDiv.textContent = `Error: ${e.message}`;
+        log(`Initialization error: ${e.message}`, "error");
+      }
+    }
+
+    main();
+  </script>
+</body>
+</html>
