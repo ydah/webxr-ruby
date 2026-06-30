@@ -23,6 +23,7 @@ puts "\n"
 puts "  Open in browser:"
 puts "    http://localhost:#{port}/hello_webxr.html"
 puts "    http://localhost:#{port}/ar_demo.html"
+puts "    http://localhost:#{port}/ar_object_placement.html"
 puts "\n"
 puts "  Press Ctrl+C to stop"
 puts "=" * 50
