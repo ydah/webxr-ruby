@@ -7,6 +7,7 @@ module WebXR
     def initialize(js_reference_space)
       super(js_reference_space)
       @reset_callbacks = []
+      @reset_js_callback = nil
     end
 
     # Get the space type
@@ -33,6 +34,20 @@ module WebXR
 
       @reset_callbacks << block
       setup_reset_listener if @reset_callbacks.size == 1
+      block
+    end
+
+    # Remove a reset event handler.
+    # @param callback [Proc, nil]
+    # @return [void]
+    def off_reset(callback = nil)
+      if callback
+        @reset_callbacks.delete(callback)
+      else
+        @reset_callbacks.clear
+      end
+
+      teardown_reset_listener if @reset_callbacks.empty?
     end
 
     private
@@ -41,6 +56,14 @@ module WebXR
       callback = ->(js_event) { dispatch_reset(js_event) }
       js_callback = JS.eval("(function(event) { return $callback.call(event); })")
       js_call(:addEventListener, "reset", js_callback)
+      @reset_js_callback = js_callback
+    end
+
+    def teardown_reset_listener
+      return if @reset_js_callback.nil?
+
+      js_call(:removeEventListener, "reset", @reset_js_callback)
+      @reset_js_callback = nil
     end
 
     def dispatch_reset(js_event)

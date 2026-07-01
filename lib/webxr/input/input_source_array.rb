@@ -7,7 +7,7 @@ module WebXR
 
     # @param js_array [JS::Object] The XRInputSourceArray JavaScript object
     def initialize(js_array)
-      super(js_array)
+      super(js_array || JS.eval("[]"))
     end
 
     # Iterate over each input source

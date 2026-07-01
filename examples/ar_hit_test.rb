@@ -56,11 +56,7 @@ session.update_render_state(base_layer: layer)
 
 # Request hit test source
 # This will test rays cast from the viewer (screen center)
-hit_test_source = nil
-
-# In a real implementation, you would use the session's requestHitTestSource method
-# hit_test_promise = session.js.call(:requestHitTestSource, JS.eval("{ space: viewerSpace.js }"))
-# hit_test_source = WebXR::AR::HitTestSource.new(JS.await(hit_test_promise))
+hit_test_source = session.request_hit_test_source(space: viewer_space)
 
 # Store placed anchors
 anchors = []

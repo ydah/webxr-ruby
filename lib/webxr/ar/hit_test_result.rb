@@ -18,6 +18,7 @@ module WebXR
 
         Pose.new(js_pose)
       end
+      alias get_pose pose
 
       # Create an anchor at this hit test result
       # @return [Anchor]

@@ -43,5 +43,11 @@ module WebXR
 
       js_array_to_a(js_layers).map { |l| Layer.wrap(l) }
     end
+
+    # Check whether passthrough camera content is fully obscured.
+    # @return [Boolean]
+    def passthrough_fully_obscured?
+      js_bool(:passthroughFullyObscured)
+    end
   end
 end

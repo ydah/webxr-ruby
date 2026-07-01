@@ -14,6 +14,12 @@ module WebXR
       js_string(:eye) || Eye::NONE
     end
 
+    # Get the view index for layer APIs.
+    # @return [Integer, nil]
+    def index
+      js_int(:index)
+    end
+
     # Get the 4x4 projection matrix
     # @return [Array<Float>] 16-element array in column-major order
     def projection_matrix
@@ -25,6 +31,24 @@ module WebXR
     # @return [RigidTransform]
     def transform
       RigidTransform.new(js_prop(:transform))
+    end
+
+    # Get the raw camera for this view when raw-camera-access is enabled.
+    # @return [RawCamera::Camera, nil]
+    def camera
+      js_camera = js_prop(:camera)
+      return nil if js_camera.nil?
+
+      RawCamera::Camera.new(js_camera)
+    end
+
+    # Get the visibility mask for this view.
+    # @return [VisibilityMask, nil]
+    def visibility_mask
+      js_mask = js_prop(:visibilityMask)
+      return nil if js_mask.nil?
+
+      VisibilityMask.new(js_mask)
     end
 
     # Get the recommended viewport scale
@@ -56,6 +80,12 @@ module WebXR
     # @return [Boolean]
     def mono?
       eye == Eye::NONE
+    end
+
+    # Check whether this view is a first-person observer view.
+    # @return [Boolean]
+    def first_person_observer?
+      js_bool(:isFirstPersonObserver)
     end
 
     # Get the view matrix (inverse of transform)

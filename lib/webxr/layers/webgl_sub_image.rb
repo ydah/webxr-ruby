@@ -2,7 +2,7 @@
 
 module WebXR
   # XRWebGLSubImage - Represents a sub-image of a WebGL layer
-  class WebGLSubImage < JSWrapper
+  class WebGLSubImage < SubImage
     # @param js_subimage [JS::Object] The XRWebGLSubImage JavaScript object
     def initialize(js_subimage)
       super(js_subimage)
@@ -32,22 +32,42 @@ module WebXR
       js_int(:imageIndex)
     end
 
-    # Get the texture width
+    # Get the color texture width
     # @return [Integer]
-    def texture_width
-      js_int(:textureWidth) || 0
+    def color_texture_width
+      js_int(:colorTextureWidth) || js_int(:textureWidth) || 0
     end
 
-    # Get the texture height
+    # Get the color texture height
     # @return [Integer]
-    def texture_height
-      js_int(:textureHeight) || 0
+    def color_texture_height
+      js_int(:colorTextureHeight) || js_int(:textureHeight) || 0
+    end
+    alias texture_width color_texture_width
+    alias texture_height color_texture_height
+
+    # Get the depth/stencil texture width.
+    # @return [Integer, nil]
+    def depth_stencil_texture_width
+      js_int(:depthStencilTextureWidth)
     end
 
-    # Get the viewport for this sub-image
-    # @return [Viewport]
-    def viewport
-      Viewport.new(js_prop(:viewport))
+    # Get the depth/stencil texture height.
+    # @return [Integer, nil]
+    def depth_stencil_texture_height
+      js_int(:depthStencilTextureHeight)
+    end
+
+    # Motion vector attachments use the depth/stencil attachment size.
+    # @return [Integer, nil]
+    def motion_vector_texture_width
+      depth_stencil_texture_width
+    end
+
+    # Motion vector attachments use the depth/stencil attachment size.
+    # @return [Integer, nil]
+    def motion_vector_texture_height
+      depth_stencil_texture_height
     end
 
     # Get the texture size as a hash

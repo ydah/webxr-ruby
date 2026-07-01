@@ -62,6 +62,12 @@ module WebXR
       Hand::Hand.new(js_hand)
     end
 
+    # Check whether this input source should be skipped by rendering.
+    # @return [Boolean]
+    def skip_rendering?
+      js_bool(:skipRendering)
+    end
+
     # Check if this is the left controller
     # @return [Boolean]
     def left?
@@ -90,6 +96,12 @@ module WebXR
     # @return [Boolean]
     def screen?
       target_ray_mode == TargetRayMode::SCREEN
+    end
+
+    # Check if this is a transient pointer input.
+    # @return [Boolean]
+    def transient_pointer?
+      target_ray_mode == TargetRayMode::TRANSIENT_POINTER
     end
 
     # Check if this input has hand tracking

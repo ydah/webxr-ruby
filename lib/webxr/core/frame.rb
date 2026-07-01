@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "set"
+
 module WebXR
   # XRFrame - Represents a single frame of an XR session
   # Contains pose and timing information for rendering
@@ -69,8 +71,22 @@ module WebXR
     # @param poses [Array<Pose>] Array of poses
     # @param float32_array [JS::Object] Float32Array to fill
     # @return [Boolean] True if all transforms were filled
-    def fill_poses(poses, float32_array)
-      js_call(:fillPoses, poses.map(&:js), float32_array)
+    def fill_poses(spaces, base_space_or_float32_array, float32_array = nil)
+      js_spaces = spaces.map(&:js)
+
+      if float32_array.nil?
+        js_call(:fillPoses, js_spaces, base_space_or_float32_array)
+      else
+        js_call(:fillPoses, js_spaces, base_space_or_float32_array.js, float32_array)
+      end
+    end
+
+    # Fill joint radii for an entire hand.
+    # @param joint_spaces [Array<Hand::JointSpace>] Array of joint spaces
+    # @param float32_array [JS::Object] Float32Array to fill
+    # @return [Boolean] True if all radii were filled
+    def fill_joint_radii(joint_spaces, float32_array)
+      js_call(:fillJointRadii, joint_spaces.map(&:js), float32_array)
     end
 
     # Get hit test results
@@ -82,6 +98,7 @@ module WebXR
 
       js_array_to_a(js_results).map { |r| AR::HitTestResult.new(r) }
     end
+    alias get_hit_test_results hit_test_results
 
     # Get hit test results for transient input
     # @param hit_test_source [AR::TransientInputHitTestSource] The hit test source
@@ -92,6 +109,7 @@ module WebXR
 
       js_array_to_a(js_results).map { |r| AR::TransientInputHitTestResult.new(r) }
     end
+    alias get_hit_test_results_for_transient_input hit_test_results_for_transient_input
 
     # Create an anchor at a pose
     # @param pose [RigidTransform] The transform for the anchor
@@ -131,7 +149,47 @@ module WebXR
       js_info = js_call(:getDepthInformation, view.js)
       return nil if js_info.nil?
 
-      Depth::Information.new(js_info)
+      Depth::Information.wrap(js_info)
+    end
+
+    # Get image tracking results for this frame.
+    # @return [Array<ImageTracking::Result>]
+    def image_tracking_results
+      js_results = js_call(:getImageTrackingResults)
+      return [] if js_results.nil?
+
+      js_array_to_a(js_results).map { |result| ImageTracking::Result.new(result) }
+    end
+    alias get_image_tracking_results image_tracking_results
+
+    # Get detected planes for this frame.
+    # @return [PlaneDetection::PlaneSet]
+    def detected_planes
+      PlaneDetection::PlaneSet.new(js_prop(:detectedPlanes))
+    end
+
+    # Get detected meshes for this frame.
+    # @return [RealWorld::MeshSet]
+    def detected_meshes
+      RealWorld::MeshSet.new(js_prop(:detectedMeshes))
+    end
+
+    # Get body tracking data for this frame.
+    # @return [Body::Body, nil]
+    def body
+      js_body = js_prop(:body)
+      return nil if js_body.nil?
+
+      Body::Body.new(js_body)
+    end
+
+    # Get expression tracking values for this frame.
+    # @return [ExpressionTracking::Expressions, nil]
+    def expressions
+      js_expressions = js_prop(:expressions)
+      return nil if js_expressions.nil?
+
+      ExpressionTracking::Expressions.new(js_expressions)
     end
 
     # Check if this frame is still active

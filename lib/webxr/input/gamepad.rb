@@ -50,6 +50,24 @@ module WebXR
       js_array_to_a(js_buttons).map { |b| GamepadButton.new(b) }
     end
 
+    # Get the primary vibration actuator.
+    # @return [HapticActuator, nil]
+    def vibration_actuator
+      js_actuator = js_prop(:vibrationActuator)
+      return nil if js_actuator.nil?
+
+      HapticActuator.new(js_actuator)
+    end
+
+    # Get all haptic actuators exposed by the gamepad.
+    # @return [Array<HapticActuator>]
+    def haptic_actuators
+      js_actuators = js_prop(:hapticActuators)
+      return [] if js_actuators.nil?
+
+      js_array_to_a(js_actuators).map { |actuator| HapticActuator.new(actuator) }
+    end
+
     # Get a specific axis value
     # @param index [Integer] The axis index
     # @return [Float]
