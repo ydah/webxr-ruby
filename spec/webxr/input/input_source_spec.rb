@@ -36,6 +36,12 @@ RSpec.describe WebXR::InputSource do
     end
   end
 
+  describe "#skip_rendering?" do
+    it "returns the skip rendering flag" do
+      expect(input_source.skip_rendering?).to be false
+    end
+  end
+
   describe "#gamepad" do
     it "returns a Gamepad object" do
       expect(input_source.gamepad).to be_a(WebXR::Gamepad)

@@ -42,10 +42,50 @@ RSpec.describe WebXR::Session do
     end
   end
 
+  describe "#tracked_sources" do
+    it "returns an InputSourceArray" do
+      expect(session.tracked_sources).to be_a(WebXR::InputSourceArray)
+    end
+  end
+
+  describe "#dom_overlay_state" do
+    it "returns a DOM overlay state" do
+      expect(session.dom_overlay_state).to be_a(WebXR::DOM::OverlayState)
+      expect(session.dom_overlay_state.type).to eq("screen")
+    end
+  end
+
+  describe "#depth_usage" do
+    it "returns the active depth usage" do
+      expect(session.depth_usage).to eq("cpu-optimized")
+    end
+  end
+
+  describe "#depth_type" do
+    it "returns the active depth type" do
+      expect(session.depth_type).to eq("smooth")
+      expect(session.depth_active?).to be true
+    end
+  end
+
+  describe "#max_render_layers" do
+    it "returns the maximum render layer count" do
+      expect(session.max_render_layers).to eq(16)
+    end
+  end
+
+  describe "#preferred_reflection_format" do
+    it "returns the preferred reflection format" do
+      expect(session.preferred_reflection_format).to eq("srgba8")
+    end
+  end
+
   describe "#request_reference_space" do
     it "returns a ReferenceSpace for local-floor" do
       space = session.request_reference_space("local-floor")
       expect(space).to be_a(WebXR::ReferenceSpace)
+      callback = space.on_reset { }
+      expect { space.off_reset(callback) }.not_to raise_error
     end
 
     it "returns a BoundedReferenceSpace for bounded-floor" do
@@ -54,9 +94,58 @@ RSpec.describe WebXR::Session do
     end
   end
 
+  describe "#request_hit_test_source" do
+    it "returns a hit test source" do
+      space = session.request_reference_space("viewer")
+      source = session.request_hit_test_source(space: space)
+      expect(source).to be_a(WebXR::AR::HitTestSource)
+    end
+  end
+
+  describe "#request_hit_test_source_for_transient_input" do
+    it "returns a transient input hit test source" do
+      source = session.request_hit_test_source_for_transient_input(profile: "generic-touchscreen")
+      expect(source).to be_a(WebXR::AR::TransientInputHitTestSource)
+    end
+  end
+
+  describe "#persistent_anchors" do
+    it "returns persistent anchor handles" do
+      expect(session.persistent_anchors).to eq(["anchor-1"])
+    end
+  end
+
+  describe "#restore_persistent_anchor" do
+    it "returns an anchor" do
+      expect(session.restore_persistent_anchor("anchor-1")).to be_a(WebXR::AR::Anchor)
+    end
+  end
+
+  describe "#request_light_probe" do
+    it "returns a light probe" do
+      probe = session.request_light_probe(reflection_format: WebXR::ReflectionFormat::SRGBA8)
+      expect(probe).to be_a(WebXR::Lighting::Probe)
+      expect(probe.probe_space).to be_a(WebXR::Space)
+    end
+  end
+
+  describe "#image_trackability" do
+    it "returns image trackability values" do
+      expect(session.image_trackability).to eq(%w[trackable untrackable])
+    end
+  end
+
+  describe "#initiate_room_capture" do
+    it "delegates to the JS session" do
+      expect { session.initiate_room_capture }.not_to raise_error
+    end
+  end
+
   describe "#on" do
     it "accepts event handlers" do
-      expect { session.on(:select) { } }.not_to raise_error
+      callback = nil
+      expect { callback = session.on(:select) { } }.not_to raise_error
+      expect { session.off(:select, callback) }.not_to raise_error
     end
   end
 end

@@ -23,6 +23,12 @@ RSpec.describe WebXR::AR::Anchor do
     end
   end
 
+  describe "#request_persistent_handle" do
+    it "returns a persistent handle" do
+      expect(anchor.request_persistent_handle).to eq("anchor-1")
+    end
+  end
+
   describe "#delete" do
     it "marks the anchor as deleted" do
       expect { anchor.delete }.to change { anchor.deleted? }.from(false).to(true)
@@ -56,7 +62,8 @@ module MockHelpers
   def mock_anchor
     JS::Object.new({
       "anchorSpace" => JS::Object.new({}),
-      "delete" => -> {}
+      "delete" => -> {},
+      "requestPersistentHandle" => -> { "anchor-1" }
     })
   end
 
