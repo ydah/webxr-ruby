@@ -78,7 +78,7 @@ module WebXR
     # @return [JS::Object]
     def to_js_object(hash)
       obj = JS.eval("({})")
-      hash.each { |k, v| obj[k.to_s] = v }
+      hash.each { |k, v| obj[k.to_s] = to_js_value(v) unless v.nil? }
       obj
     end
 
@@ -87,7 +87,7 @@ module WebXR
     # @return [JS::Object]
     def to_js_array(array)
       arr = JS.eval("[]")
-      array.each { |item| arr.call(:push, item) }
+      array.each { |item| arr.call(:push, to_js_value(item)) }
       arr
     end
 
@@ -111,6 +111,19 @@ module WebXR
         hash[:z] || 0,
         hash[:w] || 1
       )
+    end
+
+    def to_js_value(value)
+      case value
+      when JSWrapper
+        value.js
+      when Hash
+        to_js_object(value)
+      when Array
+        to_js_array(value)
+      else
+        value
+      end
     end
   end
 end

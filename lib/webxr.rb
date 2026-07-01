@@ -22,23 +22,50 @@ require_relative "webxr/geometry/pose"
 require_relative "webxr/geometry/viewer_pose"
 require_relative "webxr/geometry/view"
 require_relative "webxr/geometry/viewport"
+require_relative "webxr/geometry/visibility_mask"
+
+# Raw Camera Access
+require_relative "webxr/raw_camera/camera"
+
+# Body and Expression Tracking
+require_relative "webxr/body/body_space"
+require_relative "webxr/body/body"
+require_relative "webxr/expression_tracking/expressions"
 
 # Input
 require_relative "webxr/input/input_source"
 require_relative "webxr/input/input_source_array"
 require_relative "webxr/input/gamepad"
 require_relative "webxr/input/gamepad_button"
+require_relative "webxr/input/haptic_actuator"
 
 # Layers
 require_relative "webxr/layers/layer"
+require_relative "webxr/layers/composition_layer"
+require_relative "webxr/layers/projection_layer"
+require_relative "webxr/layers/quad_layer"
+require_relative "webxr/layers/cylinder_layer"
+require_relative "webxr/layers/equirect_layer"
+require_relative "webxr/layers/cube_layer"
 require_relative "webxr/layers/webgl_layer"
+require_relative "webxr/layers/sub_image"
 require_relative "webxr/layers/webgl_binding"
 require_relative "webxr/layers/webgl_sub_image"
+require_relative "webxr/layers/media_binding"
+require_relative "webxr/layers/gpu_binding"
+require_relative "webxr/layers/gpu_sub_image"
 
 # Events
 require_relative "webxr/events/session_event"
 require_relative "webxr/events/input_source_event"
 require_relative "webxr/events/reference_space_event"
+require_relative "webxr/events/visibility_mask_change_event"
+require_relative "webxr/events/layer_event"
+
+# DOM Overlay
+require_relative "webxr/dom/overlay"
+require_relative "webxr/dom/overlay_state"
+require_relative "webxr/dom/overlay_event"
 
 # Hand Tracking
 require_relative "webxr/hand/joint_space"
@@ -50,6 +77,22 @@ require_relative "webxr/ar/ray"
 require_relative "webxr/ar/anchor"
 require_relative "webxr/ar/hit_test_source"
 require_relative "webxr/ar/hit_test_result"
+
+# Image Tracking, Plane Detection, and Real World Geometry
+require_relative "webxr/image_tracking/result"
+require_relative "webxr/plane_detection/plane"
+require_relative "webxr/plane_detection/plane_set"
+require_relative "webxr/real_world/mesh"
+require_relative "webxr/real_world/mesh_set"
+
+# Depth Sensing
+require_relative "webxr/depth/information"
+require_relative "webxr/depth/cpu_information"
+require_relative "webxr/depth/webgl_information"
+
+# Lighting Estimation
+require_relative "webxr/lighting/probe"
+require_relative "webxr/lighting/estimate"
 
 # Helpers
 require_relative "webxr/helpers/session_manager"
