@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Build an immersive web app in Ruby | webxr</title>
+  <meta name="description" content="WebXR Device API bindings for Ruby. Build VR/AR applications in Ruby using ruby.wasm.">
+  <link rel="icon" href="./gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="./"><img src="./gem.svg" width="36" height="36" alt="">webxr</a>
+    <a href="./reference/">Reference Guide</a><a href="https://github.com/ydah/webxr-ruby">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main>
+  <div class="intro">
+    <h1>Build an immersive web app in Ruby</h1>
+    <p>WebXR Device API bindings for Ruby. Build VR/AR applications in Ruby using ruby.wasm.</p>
+    <div class="actions">
+      <a class="primary" href="#start">Get started <span aria-hidden="true">→</span></a>
+      <a href="./reference/">Reference Guide</a>
+    </div>
+  </div>
+  <div class="start" id="start">
+    <section>
+      <h2>Quick start</h2>
+      <p>Install from RubyGems with Ruby ≥ 3.2.0.</p>
+      <pre><code>gem install webxr</code></pre>
+      <a href="https://github.com/ydah/webxr-ruby#requirements">Requirements on GitHub</a>
+      <a href="https://rubygems.org/gems/webxr">Releases on RubyGems</a>
+    </section>
+    <section class="example">
+      <h2>Example <small>Ruby</small></h2>
+      <pre tabindex="0"><code>require "webxr"
+
+# Check WebXR availability
+if WebXR::System.available?
+  system = WebXR::System.instance
+
+  # Check VR support
+  if system.session_supported?("immersive-vr")
+    # Request VR session
+    session = system.request_session("immersive-vr")
+
+    # Get reference space
+    space = session.request_reference_space("local-floor")
+
+    # Animation loop
+    session.request_animation_frame do |time, frame|
+      pose = frame.viewer_pose(space)
+      # Render your scene using pose.views
+    end
+  end
+end</code></pre>
+      <a href="https://github.com/ydah/webxr-ruby#usage">View example on main <span aria-hidden="true">↗</span></a>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/webxr">RubyGems</a>
+  <a href="https://github.com/ydah/webxr-ruby#readme">README</a>
+  <a href="https://github.com/ydah/webxr-ruby/issues">Issues</a>
+</footer>
+</body>
+</html>

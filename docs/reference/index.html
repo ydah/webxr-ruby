@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | webxr</title>
+  <meta name="description" content="WebXR Device API bindings for Ruby. Build VR/AR applications in Ruby using ruby.wasm.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">webxr</a>
+    <a href="https://github.com/ydah/webxr-ruby">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#requirements">Requirements</a>
+<a href="#usage">Usage</a>
+<a class="sub" href="#usage-1">Basic VR Session</a>
+<a class="sub" href="#usage-2">Using Helpers</a>
+<a class="sub" href="#usage-3">Input Handling</a>
+<a class="sub" href="#usage-4">AR with Hit Testing</a>
+<a href="#resources">Resources</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/webxr-ruby#readme">webxr README on main</a>. Check the <a href="https://rubygems.org/gems/webxr">published version</a> for release availability.</p>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Ruby 3.2+</li>
+<li><a href="https://github.com/ruby/ruby.wasm">ruby.wasm</a> runtime (for browser execution)</li>
+<li>WebXR-compatible browser (Chrome, Edge, Firefox, etc.)</li>
+</ul>
+<h2 id="usage">Usage</h2>
+<h3 id="usage-1">Basic VR Session</h3>
+<pre><code class="language-ruby">require &quot;webxr&quot;
+
+# Check WebXR availability
+if WebXR::System.available?
+  system = WebXR::System.instance
+
+  # Check VR support
+  if system.session_supported?(&quot;immersive-vr&quot;)
+    # Request VR session
+    session = system.request_session(&quot;immersive-vr&quot;)
+
+    # Get reference space
+    space = session.request_reference_space(&quot;local-floor&quot;)
+
+    # Animation loop
+    session.request_animation_frame do |time, frame|
+      pose = frame.viewer_pose(space)
+      # Render your scene using pose.views
+    end
+  end
+end
+</code></pre>
+<h3 id="usage-2">Using Helpers</h3>
+<pre><code class="language-ruby">require &quot;webxr&quot;
+
+# SessionManager for simplified session handling
+manager = WebXR::Helpers::SessionManager.new
+
+manager.start_vr do |session, space|
+  # Automatically handles setup and cleanup
+  session.request_animation_frame do |time, frame|
+    # Your render loop
+  end
+end
+</code></pre>
+<h3 id="usage-3">Input Handling</h3>
+<pre><code class="language-ruby"># Access controllers
+session.input_sources.each do |source|
+  puts &quot;Controller: #{source.handedness}&quot;  # &quot;left&quot;, &quot;right&quot;, &quot;none&quot;
+
+  if source.gamepad
+    source.gamepad.buttons.each_with_index do |button, i|
+      puts &quot;Button #{i} pressed&quot; if button.pressed?
+    end
+  end
+end
+
+# Input events
+session.on(:select) do |event|
+  source = event.input_source
+  puts &quot;Select from #{source.handedness} controller&quot;
+end
+</code></pre>
+<h3 id="usage-4">AR with Hit Testing</h3>
+<pre><code class="language-ruby">session = system.request_session(&quot;immersive-ar&quot;, required_features: [&quot;hit-test&quot;])
+space = session.request_reference_space(&quot;local&quot;)
+viewer_space = session.request_reference_space(&quot;viewer&quot;)
+
+hit_test_source = session.request_hit_test_source(space: viewer_space)
+
+session.request_animation_frame do |time, frame|
+  results = frame.get_hit_test_results(hit_test_source)
+
+  results.each do |result|
+    pose = result.get_pose(space)
+    # Place objects at hit position
+  end
+end
+</code></pre>
+<h2 id="resources">Resources</h2>
+<ul>
+<li><a href="https://www.w3.org/TR/webxr/">WebXR Device API Specification</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebXR_Device_API">MDN WebXR Documentation</a></li>
+<li><a href="https://github.com/ruby/ruby.wasm">ruby.wasm</a></li>
+<li><a href="https://github.com/nickolinko/webxr-emulator-extension">Immersive Web Emulator</a> - Browser extension for testing</li>
+</ul>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/webxr">RubyGems</a>
+  <a href="https://github.com/ydah/webxr-ruby#readme">README</a>
+  <a href="https://github.com/ydah/webxr-ruby/issues">Issues</a>
+</footer>
+</body>
+</html>
