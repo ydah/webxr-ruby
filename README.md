@@ -1,7 +1,27 @@
+<div align="center">
+
 # WebXR Ruby
 
-[![CI](https://github.com/ydah/webxr-ruby/actions/workflows/ci.yml/badge.svg)](https://github.com/ydah/webxr-ruby/actions/workflows/ci.yml)
-[![Gem Version](https://badge.fury.io/rb/webxr.svg)](https://badge.fury.io/rb/webxr)
+<p align="center">
+  <a href="https://rubygems.org/gems/webxr"><img src="https://img.shields.io/gem/v/webxr?style=flat-square&amp;label=gem&amp;color=319e8c&amp;logo=rubygems&amp;logoColor=white" alt="RubyGems version"></a>
+  <a href="https://rubygems.org/gems/webxr"><img src="https://img.shields.io/gem/dt/webxr?style=flat-square&amp;label=downloads&amp;color=4d69af" alt="Total RubyGems downloads"></a>
+  <a href="webxr.gemspec"><img src="https://img.shields.io/badge/Ruby-3.2%2B-cc342d?style=flat-square&amp;logo=ruby&amp;logoColor=white" alt="Ruby &gt;= 3.2.0"></a>
+  <a href="https://github.com/ydah/webxr-ruby/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/webxr-ruby/ci.yml?style=flat-square&amp;branch=main&amp;label=CI" alt="CI status"></a>
+  <a href="https://rubygems.org/gems/webxr"><img src="https://img.shields.io/badge/license-MIT-356aa0?style=flat-square" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ydah/webxr-ruby/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/webxr-ruby/codeql.yml?style=flat-square&amp;branch=main&amp;label=CodeQL" alt="CodeQL status"></a>
+  <a href="https://github.com/ydah/webxr-ruby/actions/workflows/zizmor.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/webxr-ruby/zizmor.yml?style=flat-square&amp;branch=main&amp;label=zizmor" alt="zizmor status"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/changelog-history-626b80?style=flat-square" alt="Changelog"></a>
+  <a href="https://github.com/ydah/webxr-ruby/issues"><img src="https://img.shields.io/github/issues/ydah/webxr-ruby?style=flat-square&amp;label=issues" alt="Open issues"></a>
+</p>
+
+<p align="center">
+  <a href="#installation">Installation</a> · <a href="#requirements">Requirements</a> · <a href="#usage">Usage</a> · <a href="#development">Development</a> · <a href="#contributing">Contributing</a>
+</p>
+
+</div>
 
 WebXR Device API bindings for Ruby. Build VR/AR applications in Ruby using [ruby.wasm](https://github.com/ruby/ruby.wasm).
 
