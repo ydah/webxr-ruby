@@ -76,8 +76,10 @@ gem (`on`, `each_frame`, ...) can call them too. For blocks passed to other brow
 `WebXR.callback { ... }`. Browsers only start immersive sessions in response to a user action such as a
 click, so that is usually where a session is requested.
 
-Do not wait inside the block of `map`, `select` or `to_h`: in current versions of ruby.wasm, garbage
-collection can then corrupt the result. Use `each` and append to an array instead.
+Do not wait inside the block of `map`, `select`, `reject`, `to_h`, `sum`, `uniq`, `combination`,
+`transform_values`, `sub` or `gsub`: in current versions of ruby.wasm, garbage collection can then corrupt
+the result or crash the Ruby VM. Use `each` and append to an array instead. The gem logs a warning to the
+browser console when it waits in such a block.
 
 Avoid recursion through blocks that is more than about 40 levels deep, e.g. to traverse a scene. It can
 abort the Ruby VM instead of raising a `SystemStackError`. Keep the nodes to visit in an array instead.

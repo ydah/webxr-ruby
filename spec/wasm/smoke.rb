@@ -294,6 +294,19 @@ test("blocks requested for a single frame are released") do
   raise "#{alive} of 50 blocks are still alive" if alive > 5
 end
 
+test("waiting in a block where ruby.wasm can corrupt the result logs a warning") do
+  warnings = JS.eval("const warnings = []; globalThis.originalWarn = console.warn; console.warn = (message) => warnings.push(message); return warnings")
+  begin
+    2.times { [1].map { WebXR.system.session_supported?("inline") } }
+    [1].each { WebXR.system.session_supported?("inline") }
+    { a: 1 }.each { WebXR.system.session_supported?("inline") }
+  ensure
+    JS.eval("console.warn = globalThis.originalWarn")
+  end
+  assert_equal 1, warnings[:length].to_i
+  assert_equal true, warnings[0].to_s.include?("in the block of Array#map can corrupt the result")
+end
+
 test("collections yield the same values when left early") do
   sources = new_session.input_sources
   hand = sources.first.hand

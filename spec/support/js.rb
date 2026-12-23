@@ -135,7 +135,7 @@ module JS
         "navigator" => Object.new({
           "xr" => :undefined # WebXR not available by default in tests
         }),
-        "console" => Object.new({ "error" => ->(message) { raise message.to_s } }),
+        "console" => Object.new({ "error" => ->(message) { raise message.to_s }, "warn" => ->(message) { } }),
         "Array" => Object.new({ "from" => ->(iterable) { iterable.value.is_a?(Array) ? iterable : iterable.call(:values) } }),
         "WeakMap" => MockWeakMap,
         "Float32Array" => MockTypedArray,

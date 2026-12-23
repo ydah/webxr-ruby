@@ -53,6 +53,14 @@ module WebXR
 
     UNPACK_FORMATS = { Float32Array: "e*", Uint32Array: "V*" }.freeze
 
+    # These methods keep their result where the garbage collector of ruby.wasm does not find it while
+    # their block waits. See https://github.com/ruby/ruby/pull/21097
+    UNSAFE_TO_WAIT_IN = %w[
+      Array#collect Array#combination Array#filter Array#map Array#reject Array#select Array#sum Array#to_h Array#uniq
+      Hash#transform_values String#gsub String#sub
+    ].freeze
+
+    @warned_locations = {}
     @idle_fibers = []
     @blocks = ObjectSpace::WeakMap.new
     @last_object_id = 0
@@ -109,6 +117,7 @@ module WebXR
           raise Error, "cannot wait for a promise in a callback that was triggered synchronously by a Ruby call"
         end
 
+        warn_if_unsafe_to_wait(caller_locations)
         promise.await
       end
 
@@ -171,6 +180,15 @@ module WebXR
       end
 
       private
+
+      def warn_if_unsafe_to_wait(locations)
+        location = locations.find { |candidate| UNSAFE_TO_WAIT_IN.include?(candidate.label) }
+        return if location.nil? || @warned_locations.key?(location.to_s)
+
+        @warned_locations[location.to_s] = true
+        JS.global[:console].call(:warn, "#{location.path}:#{location.lineno}: waiting for the browser in the block of " \
+                                        "#{location.label} can corrupt the result or crash the Ruby VM, use each instead")
+      end
 
       # The Proc must not capture the block itself, see .release
       def holder_function(holder)
