@@ -16,6 +16,7 @@
 <body>
   <h1>WebXR Ruby</h1>
   <p>
+    <a href="?example=cubes">cubes</a> |
     <a href="?example=basic_vr">basic_vr</a> |
     <a href="?example=controller_input">controller_input</a> |
     <a href="?example=hand_tracking">hand_tracking</a> |
@@ -46,7 +47,7 @@
     end
 
     name = JS.global[:URLSearchParams].new(JS.global[:location][:search]).get("example")
-    name = name == nil ? "basic_vr" : name.to_s.delete("^a-z_")
+    name = name == nil ? "cubes" : name.to_s.delete("^a-z_")
     source = JS.global.fetch("#{name}.rb").await.text.await.to_s
 
     # Browsers only start immersive sessions in response to a user action

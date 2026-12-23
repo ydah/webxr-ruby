@@ -40,7 +40,7 @@
   `#pause_marker_tracking` and `#resume_marker_tracking`.
 - `FisheyeLayer` and `MediaBinding#create_fisheye_layer`.
 - `System#make_xr_compatible`, which `RenderingHelper#setup_layer` now calls.
-- `examples/run_ruby.html`, which runs the Ruby examples in the browser.
+- `examples/run_ruby.html`, which runs the Ruby examples in the browser, and `examples/cubes.rb`, which draws with WebGL.
 
 ### Changed
 

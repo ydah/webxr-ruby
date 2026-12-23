@@ -17,7 +17,7 @@ end
 
 def fake_gl
   JS.eval(<<~JS)
-    const methods = { canvas: { width: 200, height: 100, style: {} }, drawingBufferWidth: 200, drawingBufferHeight: 100, getParameter: () => [0, 0, 0, 0] };
+    const methods = { canvas: { width: 200, height: 100, style: {} }, drawingBufferWidth: 200, drawingBufferHeight: 100, getParameter: () => [0, 0, 0, 0], getProgramParameter: () => true };
     return new Proxy(methods, { get: (target, name) => target[name] ?? (/^[A-Z_\\d]+$/.test(name) ? 1 : async () => {}) });
   JS
 end
@@ -378,6 +378,18 @@ test("example basic_vr") do
   output = run_example("basic_vr") { |printed| wait_until { printed.string.include?("Rendering started") } }
   assert_equal true, output.include?("VR session started: immersive-vr")
   assert_equal true, output.include?("VR session ended")
+end
+
+test("example cubes") do
+  output = run_example("cubes") do |printed|
+    wait_until { DEVICE[:activeSession][:inputSources][:length].to_i == 2 }
+    sleep_ms(20)
+    DEVICE[:controllers][:right].updateButtonValue("trigger", 1)
+    sleep_ms(20)
+    DEVICE[:controllers][:right].updateButtonValue("trigger", 0)
+    wait_until { printed.string.include?("2 cubes") }
+  end
+  assert_equal true, output.end_with?("Session ended\n")
 end
 
 test("example controller_input") do

@@ -57,7 +57,8 @@ single-file version, [dist/webxr.rb](dist/webxr.rb), with a script tag. This pag
 </script>
 ```
 
-Replace `main` with a commit hash to pin the version.
+Replace `main` with a commit hash to pin the version. [examples/cubes.rb](examples/cubes.rb) shows how to
+draw with WebGL and react to the controllers.
 
 ## Requirements
 
