@@ -14,7 +14,7 @@ module WebXR
     # @param value [Space]
     # @return [void]
     def space=(value)
-      @js[:space] = value.js
+      js_set(:space, value.js)
     end
 
     # @return [Hash, nil]
@@ -25,7 +25,7 @@ module WebXR
     # @param value [Hash]
     # @return [void]
     def orientation=(value)
-      @js[:orientation] = create_dom_point(value)
+      js_set(:orientation, create_dom_point(value))
     end
   end
 end

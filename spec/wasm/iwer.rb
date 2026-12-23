@@ -63,6 +63,53 @@ test("controllers") do
   end
 end
 
+test("InputHelper callbacks and controller lookup") do
+  with_session("immersive-vr") do |session, space|
+    input = WebXR::Helpers::InputHelper.new(session, space)
+    wait_until { input.left_controller && input.right_controller }
+    handedness = []
+    input.each_controller { |source| handedness << source.handedness }
+    assert_equal %w[left right], handedness.sort
+    assert_equal input.left_controller, input.primary_controller
+    assert_equal session.input_sources.to_a.last, session.input_sources.last
+
+    events = []
+    input.on_select { |source, event, pose| events << [event.type, source.handedness, pose.class] }
+    input.on_squeeze { |source, event, _pose| events << [event.type, source.handedness, event.grip_pose(space).class] }
+    { "trigger" => 1, "squeeze" => 2 }.each do |button, count|
+      DEVICE[:controllers][:left].updateButtonValue(button, 1)
+      wait_until { input.left_controller.gamepad.buttons.any?(&:active?) }
+      with_frame(session) { nil }
+      DEVICE[:controllers][:left].updateButtonValue(button, 0)
+      wait_until { events.size == count }
+    end
+    assert_equal [["select", "left", WebXR::Pose], ["squeeze", "left", WebXR::Pose]], events
+    poses = with_frame(session) do |frame|
+      [input.pose_for(input.left_controller, frame), input.grip_pose_for(input.left_controller, frame)]
+    end
+    assert_equal [WebXR::Pose, WebXR::Pose], poses.map(&:class)
+  end
+end
+
+test("SessionManager starts AR and inline sessions") do
+  manager = WebXR::Helpers::SessionManager.new
+  assert_equal true, manager.supports?("immersive-ar")
+  modes = []
+  manager.start_ar do |session, space|
+    layer = WebXR::WebGLLayer.new(session, fake_gl)
+    session.update_render_state(base_layer: layer, depth_far: 50.0)
+    with_frame(session) { nil }
+    assert_equal [layer, 50.0], [session.render_state.base_layer, session.render_state.depth_far]
+    modes << [session.mode, session.interaction_mode, space.class]
+    session.end_session
+  end
+  manager.start_inline do |session, space|
+    modes << [session.mode, space.class]
+    session.end_session
+  end
+  assert_equal [["immersive-ar", "world-space", WebXR::ReferenceSpace], ["inline", WebXR::ReferenceSpace]], modes
+end
+
 test("hands") do
   DEVICE[:primaryInputMode] = "hand"
   with_session("immersive-vr", required_features: ["hand-tracking"]) do |session, space|
@@ -103,7 +150,17 @@ test("hit testing and anchors") do
     assert_equal true, tracked.include?(anchor)
     assert_equal position, pose.position
     anchor.delete
+    assert_raises(WebXR::InvalidStateError) { anchor.anchor_space }
     source.cancel
+  end
+end
+
+test("reading an expired frame raises InvalidStateError") do
+  with_session("immersive-ar", required_features: %w[anchors plane-detection]) do |session, _space|
+    frame = with_frame(session) { |current| current }
+    assert_equal false, frame.active?
+    assert_raises(WebXR::InvalidStateError) { frame.tracked_anchors }
+    assert_raises(WebXR::InvalidStateError) { frame.detected_planes }
   end
 end
 
@@ -170,6 +227,125 @@ test("reference space offsets and visibility changes") do
     wait_until { states.size == 2 }
     assert_equal %w[hidden visible], states
   end
+end
+
+test("input sources changing during a session") do
+  with_session("immersive-vr") do |session, _space|
+    wait_until { session.input_sources.size == 2 }
+    changes = []
+    session.on(:inputsourceschange) do |event|
+      changes << [event.added, event.removed].map { |sources| sources.map(&:handedness) }
+    end
+    DEVICE[:controllers][:left][:connected] = false
+    wait_until { changes.size == 1 }
+    assert_equal [nil, "right"], [session.input_sources.left&.handedness, session.input_sources.right.handedness]
+    DEVICE[:controllers][:left][:connected] = true
+    wait_until { changes.size == 2 }
+    assert_equal [[[], ["left"]], [["left"], []]], changes
+  end
+end
+
+test("gamepads and haptics") do
+  with_session("immersive-vr") do |session, space|
+    wait_until { session.input_sources.right }
+    source = session.input_sources.right
+    assert_equal true, source.tracked_pointer?
+    assert_equal "meta-quest-touch-plus", source.profiles.first
+    grip, ray = with_frame(session) do |frame|
+      [source.grip_space, source.target_ray_space].map { |tracked| frame.pose(tracked, space).class }
+    end
+    assert_equal [WebXR::Pose, WebXR::Pose], [grip, ray]
+
+    gamepad = source.gamepad
+    assert_equal ["xr-standard", 4], [gamepad.mapping, gamepad.axes.size]
+    assert_equal [0.0], gamepad.buttons.map(&:value).uniq
+    assert_equal [nil, 0.0], [gamepad.button(99), gamepad.axis(99)]
+
+    actuator = gamepad.haptic_actuators.first || gamepad.vibration_actuator
+    assert_equal true, actuator.pulse(0.5, 10) == true
+    assert_equal "complete", actuator.play_effect("dual-rumble", duration: 10, strong_magnitude: 1.0).to_s
+    assert_equal "complete", actuator.reset.to_s
+    assert_raises(WebXR::NotSupportedError) { actuator.play_effect("unknown") }
+  end
+end
+
+test("hand joints one by one") do
+  DEVICE[:primaryInputMode] = "hand"
+  with_session("immersive-vr", required_features: ["hand-tracking"], hand_tracking: { frequency_hint: "high" }) do |session, space|
+    wait_until { session.input_sources.left }
+    hand = session.input_sources.left.hand
+    fingers = %i[thumb index_finger middle_finger ring_finger pinky_finger]
+    assert_equal [4, 5, 5, 5, 5], fingers.map { |finger| hand.public_send(finger).size }
+    assert_equal WebXR::Hand::JOINTS, [hand.wrist, *fingers.flat_map { |finger| hand.public_send(finger) }].map(&:joint_name)
+    assert_equal WebXR::Hand::JOINTS, hand.to_a.map(&:joint_name)
+    assert_equal WebXR::Hand::JOINTS.grep(/tip/), hand.finger_tips.map(&:joint_name)
+    assert_equal [nil, nil], [hand[25], hand[nil]]
+
+    transforms = JS.global[:Float32Array].new(5 * 16)
+    radii = JS.global[:Float32Array].new(5)
+    filled, expected = with_frame(session) do |frame|
+      [frame.fill_poses(hand.finger_tips, space, transforms) && frame.fill_joint_radii(hand.finger_tips, radii),
+       frame.hand_joints(hand, space)["thumb-tip"]]
+    end
+    assert_equal true, filled
+    assert_equal expected.radius, radii[0].to_f
+    assert_equal expected.matrix, Array.new(16) { |index| transforms[index].to_f }
+  end
+ensure
+  DEVICE[:primaryInputMode] = "controller"
+end
+
+test("persistent anchors") do
+  with_session("immersive-ar", required_features: %w[hit-test anchors]) do |session, space|
+    source = session.request_hit_test_source(space: session.request_reference_space("viewer"))
+    with_frame(session) { nil }
+    anchor = nil
+    session.request_animation_frame do |_time, frame|
+      anchor = frame.hit_test_results(source).first.create_anchor
+    end
+    wait_until { anchor }
+    uuid = anchor.request_persistent_handle
+    assert_equal [uuid], session.persistent_anchors
+    assert_equal anchor, session.restore_persistent_anchor(uuid)
+    pose = with_frame(session) { |frame| frame.pose(anchor.anchor_space, space) }
+    assert_equal(-1.0, pose.position[:z])
+    session.delete_persistent_anchor(uuid)
+    assert_equal [], session.persistent_anchors
+    assert_raises(WebXR::InvalidStateError) { session.restore_persistent_anchor(uuid) }
+  end
+end
+
+test("transient input hit testing") do
+  with_session("immersive-ar", required_features: ["hit-test"]) do |session, _space|
+    source = session.request_hit_test_source_for_transient_input(profile: "generic-touchscreen")
+    assert_equal [], with_frame(session) { |frame| frame.hit_test_results_for_transient_input(source) }
+    source.cancel
+    assert_raises(WebXR::InvalidStateError) do
+      with_frame(session) { |frame| frame.hit_test_results_for_transient_input(source) }
+    end
+  end
+end
+
+test("frame rates") do
+  with_session("immersive-vr") do |session, _space|
+    changed = []
+    session.on(:frameratechange) { |event| changed << [event.type, event.session.frame_rate] }
+    session.update_target_frame_rate(120)
+    assert_equal [["frameratechange", 120.0]], changed
+    assert_raises(WebXR::InvalidStateError) { session.update_target_frame_rate(1) }
+  end
+end
+
+test("offered sessions start when the user accepts") do
+  session = nil
+  offer = WebXR.callback { session = WebXR.system.offer_session("immersive-vr", optional_features: ["hand-tracking"]) }
+  JS.global.setTimeout(offer, 0)
+  sleep_ms(5)
+  assert_equal nil, session
+  DEVICE.grantOfferedSession
+  wait_until { session }
+  assert_equal ["immersive-vr", true], [session.mode, session.enabled_features.include?("hand-tracking")]
+  session.end_session
 end
 
 finish

@@ -385,4 +385,98 @@ test("marker tracking") do
   assert_equal [], with_frame(session, &:marker_tracking_results)
 end
 
+# The emulators have no body, face or image tracking, so these only check the conversion from JS values.
+test("body and expression tracking, image tracking") do
+  frame = WebXR::Frame.new(JS.eval(<<~JS))
+    const joints = new Map([["hips", { jointName: "hips" }], ["head", { jointName: "head" }]]);
+    const expressions = new Map([["jaw_drop", 0.5], ["lips_toward", 0]]);
+    const result = { imageSpace: {}, index: 0, trackingState: "tracked", measuredWidthInMeters: 0.25 };
+    return { body: joints, expressions, getImageTrackingResults: () => [result] };
+  JS
+  assert_equal [2, %w[hips head]], [frame.body.size, frame.body.map { |name, _space| name }]
+  assert_equal ["head", nil], [frame.body["head"].joint_name, frame.body["left-hand-palm"]]
+  assert_equal "hips", frame.body[0].joint_name
+  assert_equal({ "jaw_drop" => 0.5, "lips_toward" => 0.0 }, frame.expressions.to_h)
+  assert_equal [0.5, nil], [frame.expressions["jaw_drop"], frame.expressions["mouth_left"]]
+  image = frame.image_tracking_results.first
+  assert_equal [0, "tracked", 0.25], [image.index, image.tracking_state, image.measured_width_in_meters]
+  assert_equal WebXR::Space, image.image_space.class
+end
+
+test("visibility masks, cameras and bounds") do
+  view = WebXR::View.new(JS.eval(<<~JS))
+    const mask = { vertices: new Float32Array([0, 1, 2, 3]), indices: new Uint32Array([0, 1, 0]) };
+    return { eye: "left", index: 0, visibilityMask: mask, camera: { width: 640, height: 480 }, isFirstPersonObserver: false };
+  JS
+  points = [{ x: 0.0, y: 1.0, z: -1.0, w: 1.0 }, { x: 2.0, y: 3.0, z: -1.0, w: 1.0 }]
+  assert_equal [points, [0, 1, 0]], [view.visibility_mask.vertices, view.visibility_mask.indices]
+  assert_equal [640, 480], [view.camera.width, view.camera.height]
+  assert_equal [false, 0, nil], [view.first_person_observer?, view.index, view.recommended_viewport_scale]
+
+  space = WebXR::BoundedReferenceSpace.new(JS.eval("return { boundsGeometry: [{ x: 1, y: 0, z: -1, w: 1 }] }"))
+  assert_equal [{ x: 1.0, y: 0.0, z: -1.0, w: 1.0 }], space.bounds_geometry
+end
+
+test("events of reference spaces and DOM overlays") do
+  target = JS.global[:EventTarget].new
+  dispatch = lambda do |type, properties|
+    JS.global.setTimeout(JS.eval("return (target, type, properties) => () => target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), properties))")
+      .apply(target, type, JS.eval("return #{properties}")), 0)
+  end
+  resets = []
+  space = WebXR::ReferenceSpace.new(target)
+  space.on_reset { |event| resets << [event.type, event.transform, event.reference_space, event.trusted?] }
+  dispatch.("reset", "{ transform: null, referenceSpace: null }")
+  wait_until { resets.any? }
+  assert_equal ["reset", nil, false], resets.first.values_at(0, 1, 3)
+  space.off_reset
+
+  selects = []
+  callback = WebXR::DOM.on_before_xr_select(target) do |event|
+    event.prevent_default
+    selects << [event.type, event.input_source.handedness]
+  end
+  dispatch.("beforexrselect", '{ inputSource: { handedness: "left" } }')
+  wait_until { selects.any? }
+  WebXR::DOM.remove_before_xr_select(target, callback)
+  dispatch.("beforexrselect", "{}")
+  sleep_ms(5)
+  assert_equal [%w[beforexrselect left]], selects
+end
+
+test("WebGPU binding") do
+  JS.eval(<<~JS)
+    globalThis.XRGPUBinding = class {
+      constructor(session, device) { this.device = device; }
+      nativeProjectionScaleFactor = 1.5;
+      getPreferredColorFormat() { return "bgra8unorm"; }
+      createProjectionLayer(init) { return init; }
+      createCylinderLayer(init) { return init; }
+      createEquirectLayer(init) { return init; }
+      getViewSubImage() {
+        return { colorTexture: {}, viewport: { x: 0, y: 0, width: 8, height: 4 }, getViewDescriptor: () => ({ baseArrayLayer: 1 }) };
+      }
+      getDepthInformation() { return { width: 2, height: 1, rawValueToMeters: 0.5, texture: {} }; }
+    };
+  JS
+  binding = WebXR::GPUBinding.new(new_session, JS.eval("return {}"))
+  assert_equal [1.5, "bgra8unorm"], [binding.native_projection_scale_factor, binding.preferred_color_format]
+  layer = binding.create_projection_layer(color_format: "bgra8unorm", scale_factor: 0.5)
+  assert_equal ["bgra8unorm", 0.5], [layer.js[:colorFormat].to_s, layer.js[:scaleFactor].to_f]
+  assert_equal [2.0, 0.5], binding.create_cylinder_layer(radius: 2.0, central_angle: 0.5).then { |it| [it.radius, it.central_angle] }
+  equirect = binding.create_equirect_layer(central_horizontal_angle: 3.0)
+  equirect.upper_vertical_angle = 1.5
+  assert_equal [3.0, 1.5, nil], [equirect.central_horizontal_angle, equirect.upper_vertical_angle, equirect.lower_vertical_angle]
+  view = WebXR::View.new(JS.eval("return {}"))
+  image = binding.view_sub_image(layer, view)
+  assert_equal [[0, 0, 8, 4], 1, nil], [image.viewport.to_a, image.view_descriptor[:baseArrayLayer].to_i, image.depth_stencil_texture]
+  depth = binding.depth_information(view)
+  assert_equal [WebXR::Depth::GPUInformation, 2, 0.5], [depth.class, depth.width, depth.raw_value_to_meters]
+end
+
+test("setters raise the matching WebXR error") do
+  layer = WebXR::QuadLayer.new(JS.eval("return { set width(value) { throw new DOMException('destroyed', 'InvalidStateError'); } }"))
+  assert_raises(WebXR::InvalidStateError) { layer.width = 1.0 }
+end
+
 finish

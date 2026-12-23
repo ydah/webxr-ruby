@@ -11,7 +11,7 @@ module WebXR
     # @param value [Space]
     # @return [void]
     def space=(value)
-      @js[:space] = value.js
+      js_set(:space, value.js)
     end
 
     # @return [RigidTransform, nil]
@@ -22,7 +22,7 @@ module WebXR
     # @param value [RigidTransform]
     # @return [void]
     def transform=(value)
-      @js[:transform] = value.js
+      js_set(:transform, value.js)
     end
 
     # @return [Float, nil]
@@ -33,7 +33,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def width=(value)
-      @js[:width] = value
+      js_set(:width, value)
     end
 
     # @return [Float, nil]
@@ -44,7 +44,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def height=(value)
-      @js[:height] = value
+      js_set(:height, value)
     end
 
     private

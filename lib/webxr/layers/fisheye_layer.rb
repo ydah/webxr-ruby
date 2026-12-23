@@ -11,7 +11,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def visible_field_of_view=(value)
-      @js[:visibleFieldOfView] = value
+      js_set(:visibleFieldOfView, value)
     end
   end
 end

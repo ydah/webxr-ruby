@@ -554,6 +554,13 @@ module WebXR
     protected
     def js_prop(name)
       Interop.presence(@js[name])
+    rescue JS::Error => e
+      raise Error.from_js(e)
+    end
+    def js_set(name, value)
+      @js[name] = value
+    rescue JS::Error => e
+      raise Error.from_js(e)
     end
     def js_string(name)
       js_prop(name)&.to_s
@@ -565,7 +572,7 @@ module WebXR
       js_prop(name)&.to_i
     end
     def js_bool(name)
-      @js[name] == true
+      js_prop(name) == true
     end
     def js_floats(name)
       array = js_prop(name)
@@ -1677,19 +1684,19 @@ module WebXR
       js_bool(:blendTextureSourceAlpha)
     end
     def blend_texture_source_alpha=(value)
-      @js[:blendTextureSourceAlpha] = value
+      js_set(:blendTextureSourceAlpha, value)
     end
     def force_mono_presentation?
       js_bool(:forceMonoPresentation)
     end
     def force_mono_presentation=(value)
-      @js[:forceMonoPresentation] = value
+      js_set(:forceMonoPresentation, value)
     end
     def opacity
       js_float(:opacity)
     end
     def opacity=(value)
-      @js[:opacity] = value
+      js_set(:opacity, value)
     end
     def mip_levels
       js_int(:mipLevels)
@@ -1698,7 +1705,7 @@ module WebXR
       js_string(:quality)
     end
     def quality=(value)
-      @js[:quality] = value
+      js_set(:quality, value)
     end
     def chromatic_aberration_correction?
       js_bool(:chromaticAberrationCorrection)
@@ -1707,7 +1714,7 @@ module WebXR
       js_float(:fixedFoveation)
     end
     def fixed_foveation=(value)
-      @js[:fixedFoveation] = value
+      js_set(:fixedFoveation, value)
     end
     def needs_redraw?
       js_bool(:needsRedraw)
@@ -1719,7 +1726,7 @@ module WebXR
       remove_listener("redraw", callback)
     end
     def on_redraw=(callback)
-      @js[:onredraw] = callback
+      js_set(:onredraw, callback)
     end
     def destroy
       js_call(:destroy)
@@ -1746,7 +1753,7 @@ module WebXR
       RigidTransform.new(js_transform)
     end
     def delta_pose=(value)
-      @js[:deltaPose] = value&.js
+      js_set(:deltaPose, value&.js)
     end
     def texture_size
       { width: texture_width, height: texture_height }
@@ -1759,25 +1766,25 @@ module WebXR
       wrap_space(js_prop(:space))
     end
     def space=(value)
-      @js[:space] = value.js
+      js_set(:space, value.js)
     end
     def transform
       wrap_transform(js_prop(:transform))
     end
     def transform=(value)
-      @js[:transform] = value.js
+      js_set(:transform, value.js)
     end
     def width
       js_float(:width)
     end
     def width=(value)
-      @js[:width] = value
+      js_set(:width, value)
     end
     def height
       js_float(:height)
     end
     def height=(value)
-      @js[:height] = value
+      js_set(:height, value)
     end
     private
     def wrap_space(js_space)
@@ -1796,19 +1803,19 @@ module WebXR
       js_float(:radius)
     end
     def radius=(value)
-      @js[:radius] = value
+      js_set(:radius, value)
     end
     def central_angle
       js_float(:centralAngle)
     end
     def central_angle=(value)
-      @js[:centralAngle] = value
+      js_set(:centralAngle, value)
     end
     def aspect_ratio
       js_float(:aspectRatio)
     end
     def aspect_ratio=(value)
-      @js[:aspectRatio] = value
+      js_set(:aspectRatio, value)
     end
   end
 end
@@ -1818,25 +1825,25 @@ module WebXR
       js_float(:radius)
     end
     def radius=(value)
-      @js[:radius] = value
+      js_set(:radius, value)
     end
     def central_horizontal_angle
       js_float(:centralHorizontalAngle)
     end
     def central_horizontal_angle=(value)
-      @js[:centralHorizontalAngle] = value
+      js_set(:centralHorizontalAngle, value)
     end
     def upper_vertical_angle
       js_float(:upperVerticalAngle)
     end
     def upper_vertical_angle=(value)
-      @js[:upperVerticalAngle] = value
+      js_set(:upperVerticalAngle, value)
     end
     def lower_vertical_angle
       js_float(:lowerVerticalAngle)
     end
     def lower_vertical_angle=(value)
-      @js[:lowerVerticalAngle] = value
+      js_set(:lowerVerticalAngle, value)
     end
   end
 end
@@ -1848,13 +1855,13 @@ module WebXR
       Space.new(js_space)
     end
     def space=(value)
-      @js[:space] = value.js
+      js_set(:space, value.js)
     end
     def orientation
       js_point(:orientation)
     end
     def orientation=(value)
-      @js[:orientation] = create_dom_point(value)
+      js_set(:orientation, create_dom_point(value))
     end
   end
 end
@@ -1864,7 +1871,7 @@ module WebXR
       js_float(:visibleFieldOfView)
     end
     def visible_field_of_view=(value)
-      @js[:visibleFieldOfView] = value
+      js_set(:visibleFieldOfView, value)
     end
   end
 end
@@ -1896,7 +1903,7 @@ module WebXR
       js_float(:fixedFoveation)
     end
     def fixed_foveation=(value)
-      @js[:fixedFoveation] = value
+      js_set(:fixedFoveation, value)
     end
     def framebuffer
       js_prop(:framebuffer)

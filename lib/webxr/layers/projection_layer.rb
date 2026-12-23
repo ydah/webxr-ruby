@@ -34,7 +34,7 @@ module WebXR
     # @param value [RigidTransform, nil]
     # @return [void]
     def delta_pose=(value)
-      @js[:deltaPose] = value&.js
+      js_set(:deltaPose, value&.js)
     end
 
     # @return [Hash]

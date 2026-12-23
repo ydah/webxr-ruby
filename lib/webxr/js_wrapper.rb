@@ -43,8 +43,21 @@ module WebXR
     # Safely get a JS property
     # @param name [String, Symbol] Property name
     # @return [JS::Object, nil]
+    # @raise [Error] If the JS getter throws
     def js_prop(name)
       Interop.presence(@js[name])
+    rescue JS::Error => e
+      raise Error.from_js(e)
+    end
+
+    # Set a JS property
+    # @param name [String, Symbol] Property name
+    # @param value [Object] The new value
+    # @raise [Error] If the JS setter throws
+    def js_set(name, value)
+      @js[name] = value
+    rescue JS::Error => e
+      raise Error.from_js(e)
     end
 
     # Get a JS property as a Ruby String
@@ -72,7 +85,7 @@ module WebXR
     # @param name [String, Symbol] Property name
     # @return [Boolean]
     def js_bool(name)
-      @js[name] == true
+      js_prop(name) == true
     end
 
     # Get a JS Float32Array property as Ruby Floats

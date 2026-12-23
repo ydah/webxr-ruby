@@ -11,7 +11,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def radius=(value)
-      @js[:radius] = value
+      js_set(:radius, value)
     end
 
     # @return [Float, nil]
@@ -22,7 +22,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def central_angle=(value)
-      @js[:centralAngle] = value
+      js_set(:centralAngle, value)
     end
 
     # @return [Float, nil]
@@ -33,7 +33,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def aspect_ratio=(value)
-      @js[:aspectRatio] = value
+      js_set(:aspectRatio, value)
     end
   end
 end

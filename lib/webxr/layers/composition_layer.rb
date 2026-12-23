@@ -18,7 +18,7 @@ module WebXR
     # @param value [Boolean]
     # @return [void]
     def blend_texture_source_alpha=(value)
-      @js[:blendTextureSourceAlpha] = value
+      js_set(:blendTextureSourceAlpha, value)
     end
 
     # @return [Boolean]
@@ -29,7 +29,7 @@ module WebXR
     # @param value [Boolean]
     # @return [void]
     def force_mono_presentation=(value)
-      @js[:forceMonoPresentation] = value
+      js_set(:forceMonoPresentation, value)
     end
 
     # @return [Float, nil]
@@ -40,7 +40,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def opacity=(value)
-      @js[:opacity] = value
+      js_set(:opacity, value)
     end
 
     # @return [Integer, nil]
@@ -56,7 +56,7 @@ module WebXR
     # @param value [String]
     # @return [void]
     def quality=(value)
-      @js[:quality] = value
+      js_set(:quality, value)
     end
 
     # @return [Boolean]
@@ -72,7 +72,7 @@ module WebXR
     # @param value [Float, nil]
     # @return [void]
     def fixed_foveation=(value)
-      @js[:fixedFoveation] = value
+      js_set(:fixedFoveation, value)
     end
 
     # @return [Boolean]
@@ -98,7 +98,7 @@ module WebXR
     # @param callback [Object]
     # @return [void]
     def on_redraw=(callback)
-      @js[:onredraw] = callback
+      js_set(:onredraw, callback)
     end
 
     # Destroy the layer.

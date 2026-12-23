@@ -11,7 +11,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def radius=(value)
-      @js[:radius] = value
+      js_set(:radius, value)
     end
 
     # @return [Float, nil]
@@ -22,7 +22,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def central_horizontal_angle=(value)
-      @js[:centralHorizontalAngle] = value
+      js_set(:centralHorizontalAngle, value)
     end
 
     # @return [Float, nil]
@@ -33,7 +33,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def upper_vertical_angle=(value)
-      @js[:upperVerticalAngle] = value
+      js_set(:upperVerticalAngle, value)
     end
 
     # @return [Float, nil]
@@ -44,7 +44,7 @@ module WebXR
     # @param value [Float]
     # @return [void]
     def lower_vertical_angle=(value)
-      @js[:lowerVerticalAngle] = value
+      js_set(:lowerVerticalAngle, value)
     end
   end
 end

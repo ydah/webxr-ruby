@@ -58,7 +58,7 @@ module WebXR
     # Set the fixed foveation level
     # @param value [Float] 0.0 (no foveation) to 1.0 (maximum foveation)
     def fixed_foveation=(value)
-      @js[:fixedFoveation] = value
+      js_set(:fixedFoveation, value)
     end
 
     # Get the WebGL framebuffer
