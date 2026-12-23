@@ -179,10 +179,15 @@ module WebXR
       end
 
       # Ruby loads libraries to format some errors, which fails on pages that
-      # redefine require_relative to load files over HTTP.
+      # redefine require_relative to load files over HTTP, and aborts the VM of
+      # Ruby 3.4 in nested calls.
       def describe(error)
-        error.full_message(highlight: false)
+        @nested ? summarize(error) : error.full_message(highlight: false)
       rescue Exception
+        summarize(error)
+      end
+
+      def summarize(error)
         ["#{error.class}: #{error.message}", *error.backtrace].join("\n\tfrom ")
       end
     end

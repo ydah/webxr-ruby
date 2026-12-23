@@ -545,8 +545,11 @@ module WebXR
         nil
       end
       def describe(error)
-        error.full_message(highlight: false)
+        @nested ? summarize(error) : error.full_message(highlight: false)
       rescue Exception
+        summarize(error)
+      end
+      def summarize(error)
         ["#{error.class}: #{error.message}", *error.backtrace].join("\n\tfrom ")
       end
     end

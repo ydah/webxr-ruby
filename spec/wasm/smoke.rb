@@ -219,6 +219,14 @@ test("rays default to -Z and accept a direction alone") do
   assert_equal({ x: 3.0, y: 0.0, z: 0.0 }, ray.point_at(3))
 end
 
+test("a NoMethodError in a synchronously called callback is logged") do
+  messages = capture_console_errors do
+    JS.eval("return (callback) => callback()").apply(WebXR.callback { nil.unknown })
+  end
+  assert_equal 1, messages.size
+  assert_equal true, messages.first.include?("undefined method 'unknown' for nil")
+end
+
 def objects_retained
   GC.start
   before = ObjectSpace.count_objects[:T_DATA]

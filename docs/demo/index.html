@@ -36,10 +36,13 @@
 <script>
   // Headsets have no developer tools at hand, so errors are shown on the page as well
   const log = document.getElementById("log");
+  // An error on every frame is only shown once
+  let last;
+  const show = (text) => { if (text !== last) log.append(last = text, "\n"); };
   const consoleError = console.error;
-  console.error = (...args) => { consoleError(...args); log.append(args.join(" "), "\n"); };
-  addEventListener("error", (event) => log.append(event.message, "\n"));
-  addEventListener("unhandledrejection", (event) => log.append(String(event.reason), "\n"));
+  console.error = (...args) => { consoleError(...args); show(args.join(" ")); };
+  addEventListener("error", (event) => show(event.message));
+  addEventListener("unhandledrejection", (event) => show(String(event.reason)));
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/browser.script.iife.js"></script>
 <script type="text/ruby" src="https://raw.githubusercontent.com/ydah/webxr-ruby/main/dist/webxr.rb"></script>
