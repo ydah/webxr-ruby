@@ -361,6 +361,13 @@ test("InputHelper detects pinches and button states") do
     [input.pinching?(source, frame), input.pinching?(source, frame, threshold: 0.05)]
   end
   assert_equal [false, true], [near, far]
+
+  # Only the two finger tips have to be tracked
+  pinching = lambda do |untracked|
+    source.hand[untracked].js[:transform] = nil
+    with_frame(session) { |frame| input.pinching?(source, frame, threshold: 0.05) }
+  end
+  assert_equal [true, false], [pinching.call("pinky-finger-tip"), pinching.call("thumb-tip")]
 end
 
 test("composition layers accept Ruby values and read them back") do

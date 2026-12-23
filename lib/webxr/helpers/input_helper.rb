@@ -103,10 +103,13 @@ module WebXR
       # @return [Boolean]
       def pinching?(source, frame, threshold: 0.02)
         hand = source.hand
-        joints = hand && frame.hand_joints(hand, @reference_space)
-        return false unless joints
+        return false unless hand
 
-        joints["thumb-tip"].distance_to(joints["index-finger-tip"]) < threshold
+        tips = [hand.thumb_tip, hand.index_finger_tip].filter_map { |joint| frame.joint_pose(joint, @reference_space) }
+        return false if tips.size < 2
+
+        thumb, index = tips.map { |pose| pose.transform.position_array }
+        Math.sqrt(thumb.zip(index).sum { |a, b| (a - b)**2 }) < threshold
       end
 
       private

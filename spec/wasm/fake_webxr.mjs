@@ -141,7 +141,8 @@ class XRFrame {
   }
 
   getJointPose(joint, baseSpace) {
-    return { ...this.getPose(joint, baseSpace), radius: joint.radius };
+    const pose = this.getPose(joint, baseSpace);
+    return pose.transform ? { ...pose, radius: joint.radius } : null;
   }
 
   fillPoses(spaces, baseSpace, transforms) {
