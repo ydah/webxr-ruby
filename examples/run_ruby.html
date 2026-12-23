@@ -29,10 +29,11 @@
     require "js/require_remote"
 
     # Load the gem's own files over HTTP instead of from an installed gem
-    module Kernel
-      def require_relative(path) = JS::RequireRemote.instance.load(path)
-    end
+    original = Kernel.instance_method(:require_relative)
+    Kernel.define_method(:require_relative) { |path| JS::RequireRemote.instance.load(path) }
     JS::RequireRemote.instance.load("../lib/webxr")
+    # Ruby's own libraries, some of which are loaded later, are not served over HTTP
+    Kernel.define_method(:require_relative, original)
     $LOADED_FEATURES << "webxr.rb"
 
     document = JS.global[:document]
