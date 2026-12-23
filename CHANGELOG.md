@@ -13,6 +13,7 @@
 - `Session#render_state` no longer returns stale values after `#update_render_state`.
 - `Session#request_animation_frame` yields a `Frame` as documented.
 - `AR::Ray.new` accepts a direction, and defaults the origin to zero.
+- `RigidTransform.new` with only some coordinates no longer yields NaN in the Immersive Web Emulator.
 - Visibility mask vertices are read as X, Y pairs.
 - `InputSourceEvent#session` returns the session.
 - `RenderingHelper` clears the framebuffer without wiping views that are already rendered, when given `clear_color`.
@@ -28,6 +29,12 @@
 - `js_matrix`, `js_projection_matrix` and `js_view_matrix` for passing matrices to WebGL without copying.
 - WebGPU depth information, and the projection matrix and transform of depth information.
 - Wrappers of the same JS object are equal and can be used as Hash keys.
+- `dist/webxr.rb`, the whole gem in a single file for loading with a script tag.
+- `WebXR.callback`, which lets event handlers of the page wait for promises, e.g. to request a session.
+- Marker tracking: `Frame#marker_tracking_results`, `Session#marker_tracking_active?`,
+  `#pause_marker_tracking` and `#resume_marker_tracking`.
+- `FisheyeLayer` and `MediaBinding#create_fisheye_layer`.
+- `System#make_xr_compatible`, which `RenderingHelper#setup_layer` now calls.
 - `examples/run_ruby.html`, which runs the Ruby examples in the browser.
 
 ### Changed

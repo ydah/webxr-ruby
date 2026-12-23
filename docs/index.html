@@ -48,6 +48,10 @@ if WebXR::System.available?
     # Get reference space
     space = session.request_reference_space("local-floor")
 
+    # Frames only run once there is a layer to render to. gl is a WebGL context
+    system.make_xr_compatible(gl)
+    session.update_render_state(base_layer: WebXR::WebGLLayer.new(session, gl))
+
     # Animation loop
     session.each_frame do |time, frame|
       pose = frame.viewer_pose(space)

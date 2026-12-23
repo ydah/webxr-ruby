@@ -52,7 +52,7 @@
     button = document.getElementById("start")
     button[:textContent] = "Run #{name}.rb"
     button[:disabled] = false
-    button.addEventListener("click", WebXR::Interop.callback do
+    button.addEventListener("click", WebXR.callback do
       eval(source, TOPLEVEL_BINDING.dup, "#{name}.rb")
     rescue WebXR::Error => e
       puts "#{e.class}: #{e.message}"

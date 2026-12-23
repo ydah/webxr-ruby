@@ -30,8 +30,34 @@ gem install webxr
 ```
 
 The gem runs inside the browser, so it has to be available to ruby.wasm. Either package it into a
-`.wasm` file with [ruby_wasm](https://github.com/ruby/ruby.wasm#gem-extension-support), or load its
-files over HTTP as [examples/run_ruby.html](examples/run_ruby.html) does.
+`.wasm` file with [ruby_wasm](https://github.com/ruby/ruby.wasm#gem-extension-support), or load the
+single-file version, [dist/webxr.rb](dist/webxr.rb), with a script tag. This page needs no build step:
+
+```html
+<!DOCTYPE html>
+<script src="https://cdn.jsdelivr.net/npm/@ruby/3.4-wasm-wasi@2.8.1/dist/browser.script.iife.js"></script>
+<script type="text/ruby" src="https://cdn.jsdelivr.net/gh/ydah/webxr-ruby@main/dist/webxr.rb"></script>
+<button id="start">Enter VR</button>
+<canvas id="canvas"></canvas>
+<script type="text/ruby" data-eval="async">
+  require "webxr"
+
+  document = JS.global[:document]
+  gl = document.getElementById("canvas").getContext("webgl2")
+
+  document.getElementById("start").addEventListener("click", WebXR.callback do
+    WebXR::Helpers::SessionManager.new.start_vr do |session, space|
+      renderer = WebXR::Helpers::RenderingHelper.new(session, gl, space)
+      renderer.setup_layer
+      renderer.run_frame_loop(clear_color: [0.1, 0.2, 0.4, 1]) do |time, frame, view, viewport|
+        # Draw your scene for this view
+      end
+    end
+  end)
+</script>
+```
+
+Replace `main` with a commit hash to pin the version.
 
 ## Requirements
 
@@ -43,8 +69,12 @@ files over HTTP as [examples/run_ruby.html](examples/run_ruby.html) does.
 
 Methods that wait for the browser, such as `session_supported?` and `request_session`, need an async
 context: use `<script type="text/ruby" data-eval="async">` or `vm.evalAsync`. Blocks passed to this
-gem (`on`, `each_frame`, ...) can call them too. Browsers only start immersive sessions in response to
-a user action such as a click.
+gem (`on`, `each_frame`, ...) can call them too. For blocks passed to other browser APIs, use
+`WebXR.callback { ... }`. Browsers only start immersive sessions in response to a user action such as a
+click, so that is usually where a session is requested.
+
+Do not wait inside the block of `map`, `select` or `to_h`: in current versions of ruby.wasm, garbage
+collection can then corrupt the result. Use `each` and append to an array instead.
 
 ### Basic VR Session
 
@@ -62,6 +92,10 @@ if WebXR::System.available?
 
     # Get reference space
     space = session.request_reference_space("local-floor")
+
+    # Frames only run once there is a layer to render to. gl is a WebGL context
+    system.make_xr_compatible(gl)
+    session.update_render_state(base_layer: WebXR::WebGLLayer.new(session, gl))
 
     # Animation loop, runs until the session ends
     session.each_frame do |time, frame|
@@ -147,6 +181,21 @@ session.each_frame do |time, frame|
 end
 ```
 
+### Marker Tracking
+
+```ruby
+session = system.request_session("immersive-ar", required_features: ["marker-tracking"])
+session.resume_marker_tracking
+
+session.each_frame do |time, frame|
+  frame.marker_tracking_results.each do |result|
+    marker = result.marker
+    pose = frame.pose(marker.marker_space, space)
+    puts "#{marker.payload_string} at #{pose.position}" if pose
+  end
+end
+```
+
 ### Transforms
 
 ```ruby
@@ -186,6 +235,9 @@ bundle exec rake spec
 
 # Run tests and benchmarks in the real ruby.wasm runtime (requires Node.js)
 cd spec/wasm && npm ci && npm test && npm run bench
+
+# Regenerate dist/webxr.rb after changing lib
+bundle exec rake bundle
 
 # Try the examples at http://localhost:8000/examples/run_ruby.html (requires the webrick gem)
 ruby examples/server.rb

@@ -24,9 +24,10 @@
 <a class="sub" href="#usage-3">Input Handling</a>
 <a class="sub" href="#usage-4">Hand Tracking</a>
 <a class="sub" href="#usage-5">AR with Hit Testing</a>
-<a class="sub" href="#usage-6">Transforms</a>
-<a class="sub" href="#usage-7">Errors</a>
-<a class="sub" href="#usage-8">Performance</a>
+<a class="sub" href="#usage-6">Marker Tracking</a>
+<a class="sub" href="#usage-7">Transforms</a>
+<a class="sub" href="#usage-8">Errors</a>
+<a class="sub" href="#usage-9">Performance</a>
 <a href="#resources">Resources</a>
 </details></aside>
   <article>
@@ -39,7 +40,8 @@
 <li>WebXR-compatible browser (Chrome, Edge, Firefox, etc.)</li>
 </ul>
 <h2 id="usage">Usage</h2>
-<p>Methods that wait for the browser, such as <code>session_supported?</code> and <code>request_session</code>, need an async context: use <code>&lt;script type=&quot;text/ruby&quot; data-eval=&quot;async&quot;&gt;</code> or <code>vm.evalAsync</code>. Blocks passed to this gem (<code>on</code>, <code>each_frame</code>, ...) can call them too. Browsers only start immersive sessions in response to a user action such as a click.</p>
+<p>Methods that wait for the browser, such as <code>session_supported?</code> and <code>request_session</code>, need an async context: use <code>&lt;script type=&quot;text/ruby&quot; data-eval=&quot;async&quot;&gt;</code> or <code>vm.evalAsync</code>. Blocks passed to this gem (<code>on</code>, <code>each_frame</code>, ...) can call them too. For blocks passed to other browser APIs, use <code>WebXR.callback { ... }</code>. Browsers only start immersive sessions in response to a user action such as a click, so that is usually where a session is requested.</p>
+<p>Do not wait inside the block of <code>map</code>, <code>select</code> or <code>to_h</code>: in current versions of ruby.wasm, garbage collection can then corrupt the result. Use <code>each</code> and append to an array instead.</p>
 <h3 id="usage-1">Basic VR Session</h3>
 <pre><code class="language-ruby">require &quot;webxr&quot;
 
@@ -54,6 +56,10 @@ if WebXR::System.available?
 
     # Get reference space
     space = session.request_reference_space(&quot;local-floor&quot;)
+
+    # Frames only run once there is a layer to render to. gl is a WebGL context
+    system.make_xr_compatible(gl)
+    session.update_render_state(base_layer: WebXR::WebGLLayer.new(session, gl))
 
     # Animation loop, runs until the session ends
     session.each_frame do |time, frame|
@@ -126,7 +132,19 @@ session.each_frame do |time, frame|
   end
 end
 </code></pre>
-<h3 id="usage-6">Transforms</h3>
+<h3 id="usage-6">Marker Tracking</h3>
+<pre><code class="language-ruby">session = system.request_session(&quot;immersive-ar&quot;, required_features: [&quot;marker-tracking&quot;])
+session.resume_marker_tracking
+
+session.each_frame do |time, frame|
+  frame.marker_tracking_results.each do |result|
+    marker = result.marker
+    pose = frame.pose(marker.marker_space, space)
+    puts &quot;#{marker.payload_string} at #{pose.position}&quot; if pose
+  end
+end
+</code></pre>
+<h3 id="usage-7">Transforms</h3>
 <pre><code class="language-ruby">offset = WebXR::RigidTransform.new(position: { z: -1 })
 
 in_front = pose.transform * offset             # 1 m in front of the pose
@@ -134,9 +152,9 @@ in_front.position                              # =&gt; { x: ..., y: ..., z: ...,
 pose.transform.transform_point(x: 0, y: 0, z: -1)
 pose.transform.forward                         # unit vector the pose is facing
 </code></pre>
-<h3 id="usage-7">Errors</h3>
+<h3 id="usage-8">Errors</h3>
 <p>Errors thrown by the browser are raised as <code>WebXR::NotSupportedError</code>, <code>WebXR::NotAllowedError</code>, <code>WebXR::SecurityError</code>, <code>WebXR::InvalidStateError</code>, or their superclass <code>WebXR::Error</code>. An exception that escapes a block called by the browser is logged to the browser console.</p>
-<h3 id="usage-8">Performance</h3>
+<h3 id="usage-9">Performance</h3>
 <p>Every property read crosses the Ruby/JavaScript boundary, so avoid it in the render loop where you can:</p>
 <ul>
 <li>Pass matrices to WebGL without copying them to Ruby: <code>gl.uniformMatrix4fv(location, false, view.js_projection_matrix)</code>, and likewise <code>view.js_view_matrix</code> and <code>transform.js_matrix</code>.</li>
