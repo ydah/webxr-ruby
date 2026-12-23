@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebXR Ruby - Ruby examples</title>
+  <style>
+    body { margin: 2rem auto; max-width: 40rem; padding: 0 1rem; background: #1a1a2e; color: white; font-family: system-ui, sans-serif; }
+    a { color: #ff6b6b; }
+    button { padding: 0.75rem 2rem; font-size: 1.1rem; }
+    #log { white-space: pre-wrap; font-family: monospace; }
+  </style>
+  <!-- Provides ruby.wasm and runs the text/ruby script below -->
+  <script src="https://cdn.jsdelivr.net/npm/@ruby/3.4-wasm-wasi@2.8.1/dist/browser.script.iife.js"></script>
+</head>
+<body>
+  <h1>WebXR Ruby</h1>
+  <p>
+    <a href="?example=basic_vr">basic_vr</a> |
+    <a href="?example=controller_input">controller_input</a> |
+    <a href="?example=hand_tracking">hand_tracking</a> |
+    <a href="?example=ar_hit_test">ar_hit_test</a>
+  </p>
+  <button id="start" disabled>Loading Ruby...</button>
+  <div id="log" role="log"></div>
+  <canvas id="xr-canvas" hidden></canvas>
+
+  <script type="text/ruby" data-eval="async">
+    require "js/require_remote"
+
+    # Load the gem's own files over HTTP instead of from an installed gem
+    module Kernel
+      def require_relative(path) = JS::RequireRemote.instance.load(path)
+    end
+    JS::RequireRemote.instance.load("../lib/webxr")
+    $LOADED_FEATURES << "webxr.rb"
+
+    document = JS.global[:document]
+    log = document.getElementById("log")
+    $stdout = Object.new.tap do |output|
+      output.define_singleton_method(:write) do |*texts|
+        texts.each { |text| log.append(text.to_s) }
+        texts.sum { |text| text.to_s.bytesize }
+      end
+    end
+
+    name = JS.global[:URLSearchParams].new(JS.global[:location][:search]).get("example")
+    name = name == nil ? "basic_vr" : name.to_s.delete("^a-z_")
+    source = JS.global.fetch("#{name}.rb").await.text.await.to_s
+
+    # Browsers only start immersive sessions in response to a user action
+    button = document.getElementById("start")
+    button[:textContent] = "Run #{name}.rb"
+    button[:disabled] = false
+    button.addEventListener("click", WebXR::Interop.callback do
+      eval(source, TOPLEVEL_BINDING.dup, "#{name}.rb")
+    rescue WebXR::Error => e
+      puts "#{e.class}: #{e.message}"
+    end)
+  </script>
+</body>
+</html>

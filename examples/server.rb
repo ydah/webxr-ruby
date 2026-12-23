@@ -4,7 +4,8 @@
 require "webrick"
 
 port = ENV.fetch("PORT", 8000).to_i
-document_root = __dir__
+# The Ruby examples load the gem from ../lib
+document_root = File.expand_path("..", __dir__)
 
 server = WEBrick::HTTPServer.new(
   Port: port,
@@ -21,9 +22,10 @@ puts "\n"
 puts "  Serving files from: #{document_root}"
 puts "\n"
 puts "  Open in browser:"
-puts "    http://localhost:#{port}/hello_webxr.html"
-puts "    http://localhost:#{port}/ar_demo.html"
-puts "    http://localhost:#{port}/ar_object_placement.html"
+puts "    http://localhost:#{port}/examples/run_ruby.html"
+puts "    http://localhost:#{port}/examples/hello_webxr.html"
+puts "    http://localhost:#{port}/examples/ar_demo.html"
+puts "    http://localhost:#{port}/examples/ar_object_placement.html"
 puts "\n"
 puts "  Press Ctrl+C to stop"
 puts "=" * 50

@@ -1,110 +1,60 @@
 # frozen_string_literal: true
 
-# Basic VR Session Example
-# This example demonstrates how to create a simple VR session using WebXR Ruby bindings.
+# Basic VR session using the low-level API
 #
-# IMPORTANT: This code runs ONLY in a browser via ruby.wasm.
-# It cannot be executed with standard Ruby (e.g., `ruby examples/basic_vr.rb`).
+# This code runs only in a browser via ruby.wasm. To try it:
 #
-# To run this example:
-# 1. Include the ruby.wasm runtime in an HTML page
-# 2. Load this Ruby script using <script type="text/ruby">
-# 3. Use a WebXR-compatible browser and VR headset
-#
-# See hello_webxr.html for a working browser example.
+#   ruby examples/server.rb
+#   open http://localhost:8000/examples/run_ruby.html?example=basic_vr
 
 require "webxr"
 
-# Check if WebXR is available
-unless WebXR.available?
-  puts "WebXR is not available in this browser"
-  exit
-end
+raise WebXR::NotSupportedError, "WebXR is not available in this browser" unless WebXR.available?
 
 xr = WebXR.system
-
-# Check VR support
 unless xr.session_supported?(WebXR::SessionMode::IMMERSIVE_VR)
-  puts "Immersive VR is not supported"
-  exit
+  raise WebXR::NotSupportedError, "Immersive VR is not supported"
 end
 
-# Get the WebGL canvas and context
-canvas = JS.global[:document].call(:getElementById, "xr-canvas")
-gl = canvas.call(:getContext, "webgl2", JS.eval("{ xrCompatible: true }"))
+canvas = JS.global[:document].getElementById("xr-canvas")
+gl = canvas.getContext("webgl2", { xrCompatible: true })
 
-# Request VR session
 session = xr.request_session(
   WebXR::SessionMode::IMMERSIVE_VR,
   required_features: ["local-floor"],
   optional_features: ["bounded-floor", "hand-tracking"]
 )
-
-puts "VR Session started: #{session.mode}"
+puts "VR session started: #{session.mode}"
 puts "Enabled features: #{session.enabled_features.join(', ')}"
 
-# Get reference space
 reference_space = session.request_reference_space(WebXR::ReferenceSpaceType::LOCAL_FLOOR)
-
-# Create WebGL layer
 layer = WebXR::WebGLLayer.new(session, gl, antialias: true)
 session.update_render_state(base_layer: layer)
-
 puts "Framebuffer size: #{layer.framebuffer_width}x#{layer.framebuffer_height}"
 
-# Setup event handlers
-session.on(:end) do
-  puts "VR Session ended"
-end
-
-session.on(:select) do |event|
-  puts "Select event from #{event.handedness} controller"
-end
-
+session.on(:end) { puts "VR session ended" }
+session.on(:select) { |event| puts "Select from #{event.handedness} controller" }
 session.on(:inputsourceschange) do |event|
-  puts "Input sources changed"
-  puts "  Added: #{event.added.length}"
-  puts "  Removed: #{event.removed.length}"
+  puts "Input sources: #{event.added.length} added, #{event.removed.length} removed"
 end
 
-# Rendering loop
-render_frame = proc do |time, js_frame|
-  session.request_animation_frame(&render_frame)
+clear_mask = gl[:COLOR_BUFFER_BIT].to_i | gl[:DEPTH_BUFFER_BIT].to_i
 
-  frame = WebXR::Frame.new(js_frame)
+session.each_frame do |_time, frame|
   pose = frame.viewer_pose(reference_space)
+  next unless pose
 
-  return unless pose
+  gl.bindFramebuffer(gl[:FRAMEBUFFER], layer.framebuffer)
+  gl.clearColor(0.1, 0.1, 0.2, 1.0)
+  gl.clear(clear_mask)
 
-  # Bind XR framebuffer
-  gl.call(:bindFramebuffer, gl[:FRAMEBUFFER], layer.framebuffer)
-  gl.call(:clearColor, 0.1, 0.1, 0.2, 1.0)
-  gl.call(:clear, gl[:COLOR_BUFFER_BIT] | gl[:DEPTH_BUFFER_BIT])
-
-  # Render each view (left and right eye)
   pose.each_view do |view|
-    viewport = layer.viewport(view)
-    gl.call(:viewport, viewport.x, viewport.y, viewport.width, viewport.height)
+    gl.viewport(*layer.viewport(view).to_a)
 
-    projection_matrix = view.projection_matrix
-    view_matrix = view.view_matrix
-
-    # Your 3D rendering code here
-    # Use projection_matrix and view_matrix for rendering
-  end
-
-  # Process input sources
-  session.input_sources.each do |source|
-    next unless source.gamepad
-
-    # Check trigger state
-    if source.gamepad.trigger&.pressed?
-      puts "#{source.handedness} trigger pressed"
-    end
+    # Draw the scene here. The js_ variants pass matrices to WebGL without copying them to Ruby:
+    #   gl.uniformMatrix4fv(projection_location, false, view.js_projection_matrix)
+    #   gl.uniformMatrix4fv(view_location, false, view.js_view_matrix)
   end
 end
 
-# Start the render loop
-session.request_animation_frame(&render_frame)
-
-puts "VR rendering started"
+puts "Rendering started"

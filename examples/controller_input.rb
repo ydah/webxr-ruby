@@ -1,90 +1,49 @@
 # frozen_string_literal: true
 
-# Controller Input Example
-# This example demonstrates how to handle VR controller input using the InputHelper.
+# Controller input using the helpers
 #
-# IMPORTANT: This code runs ONLY in a browser via ruby.wasm.
-# It cannot be executed with standard Ruby (e.g., `ruby examples/controller_input.rb`).
+# This code runs only in a browser via ruby.wasm. To try it:
 #
-# See hello_webxr.html for a working browser example.
+#   ruby examples/server.rb
+#   open http://localhost:8000/examples/run_ruby.html?example=controller_input
 
 require "webxr"
 
-# Use the SessionManager for easier session handling
+canvas = JS.global[:document].getElementById("xr-canvas")
+gl = canvas.getContext("webgl2", { xrCompatible: true })
+
 manager = WebXR::Helpers::SessionManager.new
 
-unless manager.available?
-  puts "WebXR is not available"
-  exit
-end
-
-unless manager.supports?(WebXR::SessionMode::IMMERSIVE_VR)
-  puts "VR is not supported"
-  exit
-end
-
-# Get WebGL context
-canvas = JS.global[:document].call(:getElementById, "xr-canvas")
-gl = canvas.call(:getContext, "webgl2", JS.eval("{ xrCompatible: true }"))
-
-# Start VR session with block for automatic cleanup
+# start_vr returns when the session has ended
 manager.start_vr(optional_features: ["hand-tracking"]) do |session, reference_space|
-  puts "VR Session started"
+  puts "VR session started"
 
-  # Setup rendering
   renderer = WebXR::Helpers::RenderingHelper.new(session, gl, reference_space)
   renderer.setup_layer(antialias: true, framebuffer_scale_factor: 1.0)
 
-  # Setup input handling
   input = WebXR::Helpers::InputHelper.new(session, reference_space)
-
-  # Handle select events (trigger press)
-  input.on_select do |source, event, pose|
-    if pose
-      position = pose.transform.position
-      puts "Select at position: (#{position[:x].round(2)}, #{position[:y].round(2)}, #{position[:z].round(2)})"
-    end
-
-    case source.handedness
-    when WebXR::Handedness::LEFT
-      puts "Left controller select"
-    when WebXR::Handedness::RIGHT
-      puts "Right controller select"
-    end
+  input.on_select do |source, _event, pose|
+    position = pose&.position&.slice(:x, :y, :z)&.transform_values { |value| value.round(2) }
+    puts "Select from #{source.handedness} controller at #{position}"
   end
+  input.on_squeeze { |source, _event, _pose| puts "Squeeze from #{source.handedness} controller" }
 
-  # Handle squeeze events (grip button)
-  input.on_squeeze do |source, event, pose|
-    puts "Squeeze from #{source.handedness} controller"
-  end
-
-  # Run render loop
-  renderer.run_frame_loop do |time, frame, view, viewport|
-    # Clear with dark blue color
-    renderer.clear(r: 0.0, g: 0.0, b: 0.2, a: 1.0)
-
-    # Get controller states
+  # Read input once per frame. The render loop below runs once per view.
+  thumbsticks = {}
+  session.each_frame do |_time, _frame|
     input.each_controller do |controller|
-      states = input.button_states(controller)
+      thumbstick = input.button_states(controller)[:thumbstick]
+      next unless thumbstick
 
-      # Check thumbstick movement
-      thumbstick_x = states[:thumbstick][:x]
-      thumbstick_y = states[:thumbstick][:y]
-
-      if thumbstick_x.abs > 0.1 || thumbstick_y.abs > 0.1
-        puts "#{controller.handedness} thumbstick: (#{thumbstick_x.round(2)}, #{thumbstick_y.round(2)})"
-      end
-
-      # Get controller pose
-      pose = input.grip_pose_for(controller, frame)
-      if pose
-        # Use pose.transform.matrix for rendering controller model
-      end
+      hand = controller.handedness
+      position = thumbstick.values_at(:x, :y).map { |value| value.round(1) }
+      puts "#{hand} thumbstick: #{position}" if position != thumbsticks.fetch(hand, [0.0, 0.0])
+      thumbsticks[hand] = position
     end
+  end
 
-    # Your 3D rendering code here
-    projection = view.projection_matrix
-    view_matrix = view.view_matrix
+  renderer.run_frame_loop(clear_color: [0.0, 0.0, 0.2, 1.0]) do |_time, _frame, _view, _viewport|
+    # Draw the scene here
   end
 end
 
