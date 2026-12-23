@@ -42,6 +42,8 @@ def capture_console_errors
   console[:error] = proc { |message| messages << message.to_s; nil }
   yield
   messages
+rescue StandardError => e
+  raise [e.message, *messages].join("; ")
 ensure
   console[:error] = original
 end

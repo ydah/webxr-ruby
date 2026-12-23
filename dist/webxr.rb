@@ -1749,6 +1749,7 @@ module WebXR
       remove_listener("redraw", callback)
     end
     def on_redraw=(callback)
+      callback = Interop.callback(&callback << LayerEvent.method(:new)) if Proc === callback
       js_set(:onredraw, callback)
     end
     def destroy

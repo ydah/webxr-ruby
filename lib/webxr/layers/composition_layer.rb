@@ -94,10 +94,11 @@ module WebXR
       remove_listener("redraw", callback)
     end
 
-    # Set the raw onredraw event handler property.
-    # @param callback [Object]
+    # Set the onredraw event handler property, replacing the previous one.
+    # @param callback [Proc, JS::Object, nil] A Proc receives a LayerEvent
     # @return [void]
     def on_redraw=(callback)
+      callback = Interop.callback(&callback << LayerEvent.method(:new)) if Proc === callback
       js_set(:onredraw, callback)
     end
 

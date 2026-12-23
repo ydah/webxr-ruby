@@ -356,6 +356,31 @@ test("redraw events are delivered to layers") do
   assert_equal [quad], redrawn
 end
 
+test("on_redraw= handlers can wait and raise") do
+  layer = WebXR::QuadLayer.new(JS.eval(<<~JS))
+    const target = new EventTarget();
+    target.fire = () => setTimeout(() => target.onredraw?.(Object.assign(new Event("redraw"), { layer: target })), 0);
+    return target;
+  JS
+  layers = []
+  layer.on_redraw = lambda do |event|
+    sleep_ms(1)
+    layers << event.layer
+    raise "boom"
+  end
+  errors = capture_console_errors do
+    layer.js.call(:fire)
+    wait_until { layers.any? }
+    sleep_ms(1)
+  end
+  assert_equal [[WebXR::Layer], true], [layers.map(&:class), errors.first.include?("boom")]
+  assert_equal layer.js, layers.first.js
+  layer.on_redraw = nil
+  layer.js.call(:fire)
+  sleep_ms(5)
+  assert_equal 1, layers.size
+end
+
 test("media layers") do
   session = new_session
   space = session.request_reference_space("local")

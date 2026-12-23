@@ -2,6 +2,8 @@
 
 # Runs the gem against an implementation of WebXR that was written independently of it.
 
+require "stringio"
+
 DEVICE = JS.global[:device]
 
 def with_session(mode, **options)
@@ -15,7 +17,7 @@ end
 
 def fake_gl
   JS.eval(<<~JS)
-    const methods = { canvas: { width: 200, height: 100, style: {} }, getParameter: () => [0, 0, 0, 0] };
+    const methods = { canvas: { width: 200, height: 100, style: {} }, drawingBufferWidth: 200, drawingBufferHeight: 100, getParameter: () => [0, 0, 0, 0] };
     return new Proxy(methods, { get: (target, name) => target[name] ?? (/^[A-Z_\\d]+$/.test(name) ? 1 : async () => {}) });
   JS
 end
@@ -346,6 +348,77 @@ test("offered sessions start when the user accepts") do
   wait_until { session }
   assert_equal ["immersive-vr", true], [session.mode, session.enabled_features.include?("hand-tracking")]
   session.end_session
+end
+
+# Runs examples/<name>.rb as run_ruby.html does, and returns what it printed once the session has ended.
+def run_example(name)
+  JS.global[:document][:getElementById] = JS.eval("return (gl) => () => ({ getContext: () => gl })").apply(fake_gl)
+  original = $stdout
+  $stdout = output = StringIO.new
+  done = false
+  example = WebXR.callback do
+    eval(File.read("/webxr/examples/#{name}.rb"), TOPLEVEL_BINDING.dup, "#{name}.rb")
+  ensure
+    done = true
+  end
+  errors = capture_console_errors do
+    JS.global.setTimeout(example, 0)
+    wait_until { DEVICE[:activeSession] != nil }
+    yield output
+    DEVICE[:activeSession].end.await if DEVICE[:activeSession] != nil
+    wait_until { done }
+  end
+  assert_equal [], errors
+  output.string
+ensure
+  $stdout = original
+end
+
+test("example basic_vr") do
+  output = run_example("basic_vr") { |printed| wait_until { printed.string.include?("Rendering started") } }
+  assert_equal true, output.include?("VR session started: immersive-vr")
+  assert_equal true, output.include?("VR session ended")
+end
+
+test("example controller_input") do
+  controller = DEVICE[:controllers][:right]
+  output = run_example("controller_input") do |printed|
+    controller.updateAxes("thumbstick", 1, 0)
+    wait_until { printed.string.include?("right thumbstick: [1.0, 0.0]") }
+    %w[trigger squeeze].zip(["Select from right", "Squeeze from right"]) do |button, message|
+      controller.updateButtonValue(button, 1)
+      sleep_ms(20)
+      controller.updateButtonValue(button, 0)
+      wait_until { printed.string.include?(message) }
+    end
+  end
+  assert_equal true, output.end_with?("Session ended\n")
+ensure
+  controller.updateAxes("thumbstick", 0, 0)
+end
+
+test("example hand_tracking") do
+  DEVICE[:primaryInputMode] = "hand"
+  output = run_example("hand_tracking") do |printed|
+    [[1, "right hand pinched"], [0, "right hand released"]].each do |value, message|
+      DEVICE[:hands][:right].updatePinchValue(value)
+      wait_until { printed.string.include?(message) }
+    end
+  end
+  assert_equal true, output.end_with?("Session ended\n")
+ensure
+  DEVICE[:primaryInputMode] = "controller"
+end
+
+test("example ar_hit_test") do
+  output = run_example("ar_hit_test") do |printed|
+    sleep_ms(20)
+    DEVICE[:controllers][:right].updateButtonValue("trigger", 1)
+    sleep_ms(20)
+    DEVICE[:controllers][:right].updateButtonValue("trigger", 0)
+    wait_until { printed.string.include?("Placed an anchor at") }
+  end
+  assert_equal true, output.end_with?("Session ended\n")
 end
 
 finish

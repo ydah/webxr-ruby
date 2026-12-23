@@ -7,6 +7,8 @@
 - Make the gem work in the real ruby.wasm runtime. Waiting for promises, passing options, callbacks,
   booleans and null/undefined values were all broken because the js gem behaves differently from the
   mock used in the specs.
+- `CompositionLayer#on_redraw=` handlers receive a `LayerEvent`, can wait for promises, and no longer abort the
+  Ruby VM when they raise.
 - Report exceptions raised in callbacks to the browser console instead of aborting the Ruby VM.
 - Raise browser errors as the matching `WebXR::Error` subclass from every method, including attribute readers
   and writers, e.g. when reading `Anchor#anchor_space` after `#delete`.
