@@ -315,6 +315,7 @@ module WebXR
     # Run a block on every animation frame until the session ends or the returned
     # loop is stopped. Several loops can run at the same time.
     # An exception raised by the block is logged and does not stop the loop.
+    # The browser runs no frames until #update_render_state has set a layer to render to.
     # @yield [Float, Frame] The callback receives time and frame
     # @return [AnimationLoop, nil]
     def each_frame(&block)

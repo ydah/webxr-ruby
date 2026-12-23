@@ -392,7 +392,7 @@ class XRWebGLBinding {
   }
   getViewSubImage(layer, view) {
     assertInstance(layer, XRProjectionLayer);
-    return { imageIndex: view.index, colorTextureWidth: 128, colorTextureHeight: 64, depthStencilTextureWidth: null };
+    return { viewport: { x: 0, y: 0, width: 128, height: 64 }, imageIndex: view.index, colorTextureWidth: 128, colorTextureHeight: 64, depthStencilTextureWidth: null };
   }
 }
 
