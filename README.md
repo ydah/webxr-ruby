@@ -185,6 +185,10 @@ viewer_space = session.request_reference_space("viewer")
 
 hit_test_source = session.request_hit_test_source(space: viewer_space)
 
+# Frames only run once there is a layer to render to
+system.make_xr_compatible(gl)
+session.update_render_state(base_layer: WebXR::WebGLLayer.new(session, gl))
+
 session.each_frame do |time, frame|
   frame.hit_test_results(hit_test_source).each do |result|
     pose = result.pose(space)
@@ -219,7 +223,12 @@ sessions, which get it back with `session.restore_persistent_anchor(uuid)`.
 
 ```ruby
 session = system.request_session("immersive-ar", required_features: ["marker-tracking"])
+space = session.request_reference_space("local")
 session.resume_marker_tracking
+
+# Frames only run once there is a layer to render to
+system.make_xr_compatible(gl)
+session.update_render_state(base_layer: WebXR::WebGLLayer.new(session, gl))
 
 session.each_frame do |time, frame|
   frame.marker_tracking_results.each do |result|

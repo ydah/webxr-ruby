@@ -131,6 +131,10 @@ viewer_space = session.request_reference_space(&quot;viewer&quot;)
 
 hit_test_source = session.request_hit_test_source(space: viewer_space)
 
+# Frames only run once there is a layer to render to
+system.make_xr_compatible(gl)
+session.update_render_state(base_layer: WebXR::WebGLLayer.new(session, gl))
+
 session.each_frame do |time, frame|
   frame.hit_test_results(hit_test_source).each do |result|
     pose = result.pose(space)
@@ -155,7 +159,12 @@ end
 <p>On browsers that support it, <code>uuid = anchor.request_persistent_handle</code> keeps the anchor for later sessions, which get it back with <code>session.restore_persistent_anchor(uuid)</code>.</p>
 <h3 id="usage-7">Marker Tracking</h3>
 <pre><code class="language-ruby">session = system.request_session(&quot;immersive-ar&quot;, required_features: [&quot;marker-tracking&quot;])
+space = session.request_reference_space(&quot;local&quot;)
 session.resume_marker_tracking
+
+# Frames only run once there is a layer to render to
+system.make_xr_compatible(gl)
+session.update_render_state(base_layer: WebXR::WebGLLayer.new(session, gl))
 
 session.each_frame do |time, frame|
   frame.marker_tracking_results.each do |result|
