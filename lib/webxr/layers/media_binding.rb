@@ -33,7 +33,8 @@ module WebXR
     # Create a media-backed equirectangular layer.
     # @param media [JS::Object] HTML media element
     # @param options [Hash] The common options, and transform, radius (0, infinitely far away) in meters,
-    #   and central_horizontal_angle (6.28318), upper_vertical_angle (1.570795) and lower_vertical_angle (-1.570795) in radians
+    #   and central_horizontal_angle (6.28318), upper_vertical_angle (1.570795) and
+    #   lower_vertical_angle (-1.570795) in radians
     # @return [EquirectLayer]
     def create_equirect_layer(media, **options)
       EquirectLayer.new(js_call(:createEquirectLayer, media, to_js_object(options)))

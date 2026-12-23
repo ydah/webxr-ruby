@@ -55,7 +55,8 @@ module WebXR
 
     # Create an equirectangular layer.
     # @param options [Hash] The common options, and transform, radius (0, infinitely far away) in meters,
-    #   and central_horizontal_angle (6.28318), upper_vertical_angle (1.570795) and lower_vertical_angle (-1.570795) in radians
+    #   and central_horizontal_angle (6.28318), upper_vertical_angle (1.570795) and
+    #   lower_vertical_angle (-1.570795) in radians
     # @return [EquirectLayer]
     def create_equirect_layer(**options)
       EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)))
