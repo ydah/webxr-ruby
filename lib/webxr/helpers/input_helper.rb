@@ -15,6 +15,7 @@ module WebXR
       def initialize(session, reference_space)
         @session = session
         @reference_space = reference_space
+        @pressed_buttons = {}
       end
 
       # Register a callback for select events
@@ -96,6 +97,20 @@ module WebXR
         }
       end
 
+      # Iterate over the buttons that were pressed since the previous call. Call it once per frame.
+      # Buttons that are already held when their controller appears are skipped until they are pressed again.
+      # @yield [InputSource, Integer] The controller and the index of the button in Gamepad#buttons
+      # @return [void]
+      def each_button_press
+        previous = @pressed_buttons
+        current = @session.input_sources.to_h { |source| [source, pressed_buttons(source)] }
+        @pressed_buttons = current
+        current.each do |source, indexes|
+          (indexes - previous.fetch(source, indexes)).each { |index| yield source, index }
+        end
+        nil
+      end
+
       # Check if a tracked hand is pinching its thumb and index finger
       # @param source [InputSource] The input source
       # @param frame [Frame] The current frame
@@ -120,6 +135,11 @@ module WebXR
         @session.on(event_type) do |event|
           block.call(event.input_source, event, event.pose(@reference_space))
         end
+      end
+
+      def pressed_buttons(source)
+        buttons = source.gamepad&.buttons || []
+        buttons.each_index.select { |index| buttons[index].pressed? }
       end
 
       def button_state(button)

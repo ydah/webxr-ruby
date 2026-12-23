@@ -3091,6 +3091,7 @@ module WebXR
       def initialize(session, reference_space)
         @session = session
         @reference_space = reference_space
+        @pressed_buttons = {}
       end
       def on_select(&block)
         on_input(:select, block)
@@ -3133,6 +3134,15 @@ module WebXR
           touchpad: { x: gamepad.touchpad_x, y: gamepad.touchpad_y, **touchpad.slice(:pressed, :touched) }
         }
       end
+      def each_button_press
+        previous = @pressed_buttons
+        current = @session.input_sources.to_h { |source| [source, pressed_buttons(source)] }
+        @pressed_buttons = current
+        current.each do |source, indexes|
+          (indexes - previous.fetch(source, indexes)).each { |index| yield source, index }
+        end
+        nil
+      end
       def pinching?(source, frame, threshold: 0.02)
         hand = source.hand
         return false unless hand
@@ -3147,6 +3157,10 @@ module WebXR
         @session.on(event_type) do |event|
           block.call(event.input_source, event, event.pose(@reference_space))
         end
+      end
+      def pressed_buttons(source)
+        buttons = source.gamepad&.buttons || []
+        buttons.each_index.select { |index| buttons[index].pressed? }
       end
       def button_state(button)
         { pressed: button&.pressed?, touched: button&.touched?, value: button&.value || 0.0 }

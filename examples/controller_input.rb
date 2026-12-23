@@ -31,6 +31,8 @@ manager.start_vr(optional_features: ["hand-tracking"]) do |session, reference_sp
   # Read input once per frame. The render loop below runs once per view.
   thumbsticks = {}
   session.each_frame do |_time, _frame|
+    input.each_button_press { |source, index| puts "Button #{index} of the #{source.handedness} controller pressed" }
+
     input.each_controller do |controller|
       thumbstick = input.button_states(controller)[:thumbstick]
       next unless thumbstick

@@ -137,21 +137,25 @@ end
 ### Input Handling
 
 ```ruby
-# Access controllers
-session.input_sources.each do |source|
-  puts "Controller: #{source.handedness}"  # "left", "right", "none"
-
-  if source.gamepad
-    source.gamepad.buttons.each_with_index do |button, i|
-      puts "Button #{i} pressed" if button.pressed?
-    end
-  end
-end
-
-# Input events
+# Input events: select is the trigger or a tap on the screen, squeeze is the grip button
 session.on(:select) do |event|
   source = event.input_source
-  puts "Select from #{source.handedness} controller"
+  puts "Select from #{source.handedness} controller"  # "left", "right", "none"
+end
+
+# There are no events for other buttons, so compare them on each frame
+input = WebXR::Helpers::InputHelper.new(session, space)
+
+session.each_frame do |time, frame|
+  input.each_button_press do |source, index|
+    # 0: trigger, 1: grip, 2: touchpad, 3: thumbstick, then e.g. 4: A or X, 5: B or Y
+    puts "Button #{index} of the #{source.handedness} controller pressed"
+  end
+
+  input.each_controller do |source|
+    states = input.button_states(source)
+    # Move by states[:thumbstick][:x] and states[:thumbstick][:y], from -1.0 to 1.0
+  end
 end
 ```
 

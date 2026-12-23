@@ -65,6 +65,35 @@ test("controllers") do
   end
 end
 
+test("button presses are reported once") do
+  controller = DEVICE[:controllers][:right]
+  controller.updateButtonValue("a-button", 1)
+  with_session("immersive-vr") do |session, space|
+    input = WebXR::Helpers::InputHelper.new(session, space)
+    presses = []
+    frames = 0
+    session.each_frame do
+      frames += 1
+      input.each_button_press { |source, index| presses << [source.handedness, index] }
+    end
+    set = lambda do |button, value|
+      controller.updateButtonValue(button, value)
+      seen = frames
+      wait_until { frames > seen + 3 }
+    end
+    # The A button is already held when the controller appears
+    wait_until { input.right_controller && frames > 3 }
+    set.call("b-button", 1)
+    assert_equal [["right", 5]], presses
+    set.call("a-button", 0)
+    set.call("a-button", 1)
+    set.call("trigger", 1)
+    assert_equal [["right", 5], ["right", 4], ["right", 0]], presses
+  end
+ensure
+  %w[a-button b-button trigger].each { |button| controller.updateButtonValue(button, 0) }
+end
+
 test("InputHelper callbacks and controller lookup") do
   with_session("immersive-vr") do |session, space|
     input = WebXR::Helpers::InputHelper.new(session, space)

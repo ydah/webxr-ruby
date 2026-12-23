@@ -90,21 +90,25 @@ manager.start_vr do |session, space|
 end
 </code></pre>
 <h3 id="usage-3">Input Handling</h3>
-<pre><code class="language-ruby"># Access controllers
-session.input_sources.each do |source|
-  puts &quot;Controller: #{source.handedness}&quot;  # &quot;left&quot;, &quot;right&quot;, &quot;none&quot;
-
-  if source.gamepad
-    source.gamepad.buttons.each_with_index do |button, i|
-      puts &quot;Button #{i} pressed&quot; if button.pressed?
-    end
-  end
-end
-
-# Input events
+<pre><code class="language-ruby"># Input events: select is the trigger or a tap on the screen, squeeze is the grip button
 session.on(:select) do |event|
   source = event.input_source
-  puts &quot;Select from #{source.handedness} controller&quot;
+  puts &quot;Select from #{source.handedness} controller&quot;  # &quot;left&quot;, &quot;right&quot;, &quot;none&quot;
+end
+
+# There are no events for other buttons, so compare them on each frame
+input = WebXR::Helpers::InputHelper.new(session, space)
+
+session.each_frame do |time, frame|
+  input.each_button_press do |source, index|
+    # 0: trigger, 1: grip, 2: touchpad, 3: thumbstick, then e.g. 4: A or X, 5: B or Y
+    puts &quot;Button #{index} of the #{source.handedness} controller pressed&quot;
+  end
+
+  input.each_controller do |source|
+    states = input.button_states(source)
+    # Move by states[:thumbstick][:x] and states[:thumbstick][:y], from -1.0 to 1.0
+  end
 end
 </code></pre>
 <p>Controllers can vibrate:</p>
