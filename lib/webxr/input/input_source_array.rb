@@ -3,7 +3,7 @@
 module WebXR
   # XRInputSourceArray - Collection of input sources
   class InputSourceArray < JSWrapper
-    include Enumerable
+    include Collection
 
     # @param js_array [JS::Object] The XRInputSourceArray JavaScript object
     def initialize(js_array)
@@ -61,13 +61,13 @@ module WebXR
     # Get the left controller
     # @return [InputSource, nil]
     def left
-      to_a.find(&:left?)
+      find(&:left?)
     end
 
     # Get the right controller
     # @return [InputSource, nil]
     def right
-      to_a.find(&:right?)
+      find(&:right?)
     end
 
     # Get all tracked pointer inputs

@@ -36,7 +36,7 @@ module WebXR
 
     # XRHand - Represents a tracked hand with 25 joints
     class Hand < JSWrapper
-      include Enumerable
+      include Collection
 
       # @param js_hand [JS::Object] The XRHand JavaScript object
       def initialize(js_hand)

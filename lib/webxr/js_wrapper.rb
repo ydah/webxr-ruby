@@ -194,7 +194,7 @@ module WebXR
 
   # Base class for wrappers around JS Set-like objects
   class JSSet < JSWrapper
-    include Enumerable
+    include Collection
 
     # @return [Integer]
     def size

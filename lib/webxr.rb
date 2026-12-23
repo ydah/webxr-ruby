@@ -5,6 +5,7 @@ require_relative "webxr/errors"
 require_relative "webxr/constants"
 require_relative "webxr/interop"
 require_relative "webxr/event_target"
+require_relative "webxr/collection"
 require_relative "webxr/js_wrapper"
 
 # Core classes

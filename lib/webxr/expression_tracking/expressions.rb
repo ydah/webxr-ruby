@@ -4,7 +4,7 @@ module WebXR
   module ExpressionTracking
     # XRExpressions - Expression confidence values for the current frame.
     class Expressions < JSWrapper
-      include Enumerable
+      include Collection
 
       # @return [Integer]
       def size

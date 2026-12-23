@@ -578,6 +578,14 @@ module WebXR
   end
 end
 module WebXR
+  module Collection
+    include Enumerable
+    %i[all? any? detect find find_index first include? member? none? one? take take_while].each do |name|
+      define_method(name) { |*args, &block| entries.public_send(name, *args, &block) }
+    end
+  end
+end
+module WebXR
   class JSWrapper
     attr_reader :js
     def initialize(js_object)
@@ -679,7 +687,7 @@ module WebXR
     end
   end
   class JSSet < JSWrapper
-    include Enumerable
+    include Collection
     def size
       nil? ? 0 : js_int(:size) || 0
     end
@@ -903,7 +911,9 @@ module WebXR
     end
     def request_animation_frame(&block)
       return nil unless block
-      @animation_frame_id = js_call(:requestAnimationFrame, frame_callback(&block)).to_i
+      @frame_function = frame_callback(&block) unless block.equal?(@frame_block)
+      @frame_block = block
+      @animation_frame_id = js_call(:requestAnimationFrame, @frame_function).to_i
     end
     def each_frame(&block)
       return nil unless block
@@ -1418,7 +1428,7 @@ module WebXR
     JOINTS = BodyJoint::ALL
     JOINT_COUNT = JOINTS.length
     class Body < JSWrapper
-      include Enumerable
+      include Collection
       def size
         js_int(:size) || JOINT_COUNT
       end
@@ -1453,7 +1463,7 @@ end
 module WebXR
   module ExpressionTracking
     class Expressions < JSWrapper
-      include Enumerable
+      include Collection
       def size
         js_int(:size) || Expression::ALL.length
       end
@@ -1537,7 +1547,7 @@ module WebXR
 end
 module WebXR
   class InputSourceArray < JSWrapper
-    include Enumerable
+    include Collection
     def initialize(js_array)
       super(js_array || [].to_js)
     end
@@ -1566,10 +1576,10 @@ module WebXR
       select { |source| source.handedness == handedness }
     end
     def left
-      to_a.find(&:left?)
+      find(&:left?)
     end
     def right
-      to_a.find(&:right?)
+      find(&:right?)
     end
     def tracked_pointers
       select(&:tracked_pointer?)
@@ -2426,7 +2436,7 @@ module WebXR
     ].freeze
     JOINT_COUNT = 25
     class Hand < JSWrapper
-      include Enumerable
+      include Collection
       def initialize(js_hand)
         super(js_hand)
       end

@@ -306,7 +306,10 @@ module WebXR
     def request_animation_frame(&block)
       return nil unless block
 
-      @animation_frame_id = js_call(:requestAnimationFrame, frame_callback(&block)).to_i
+      # Passing the same block on every frame must not create a JS function each time
+      @frame_function = frame_callback(&block) unless block.equal?(@frame_block)
+      @frame_block = block
+      @animation_frame_id = js_call(:requestAnimationFrame, @frame_function).to_i
     end
 
     # Run a block on every animation frame until the session ends or the returned

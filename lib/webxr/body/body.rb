@@ -7,7 +7,7 @@ module WebXR
 
     # XRBody - Collection of tracked body joint spaces.
     class Body < JSWrapper
-      include Enumerable
+      include Collection
 
       # @return [Integer]
       def size

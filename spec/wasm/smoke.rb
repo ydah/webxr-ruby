@@ -219,16 +219,45 @@ test("rays default to -Z and accept a direction alone") do
   assert_equal({ x: 3.0, y: 0.0, z: 0.0 }, ray.point_at(3))
 end
 
+def objects_retained
+  GC.start
+  before = ObjectSpace.count_objects[:T_DATA]
+  yield
+  GC.start
+  ObjectSpace.count_objects[:T_DATA] - before
+end
+
 test("callbacks do not retain their arguments") do
   callback = WebXR.callback { |*| nil }
-  count = lambda do
-    GC.start
-    ObjectSpace.count_objects[:T_DATA]
+  growth = objects_retained do
+    JS.eval("return (callback) => { for (let i = 0; i < 1000; i++) callback({}, {}); }").apply(callback)
   end
-  before = count.call
-  JS.eval("return (callback) => { for (let i = 0; i < 1000; i++) callback({}, {}); }").apply(callback)
-  growth = count.call - before
   raise "#{growth} objects retained" if growth > 100
+end
+
+test("requesting each frame with the same block does not retain objects") do
+  session = new_session
+  count = 0
+  step = lambda do |_time, _frame|
+    count += 1
+    session.request_animation_frame(&step) if count < 300
+  end
+  growth = objects_retained do
+    session.request_animation_frame(&step)
+    # Each await of wait_until retains objects as well
+    sleep_ms(200) until count == 300
+  end
+  raise "#{growth} objects retained" if growth > 100
+end
+
+test("collections yield the same values when left early") do
+  sources = new_session.input_sources
+  hand = sources.first.hand
+  assert_equal [sources[0]], sources.first(1)
+  assert_equal true, sources.include?(sources[0])
+  assert_equal "wrist", hand.first[0]
+  assert_equal hand["thumb-tip"], hand.find { |name, _joint| name == "thumb-tip" }[1]
+  assert_equal true, hand.any? { |name, _joint| name == "thumb-tip" }
 end
 
 test("transform multiplication matches applying the transforms in turn") do

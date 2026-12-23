@@ -12,8 +12,10 @@
 - Report exceptions raised in callbacks to the browser console instead of aborting the Ruby VM, even if Ruby
   fails to format them.
 - Callbacks no longer leak their arguments, such as the `XRFrame` of every frame.
-- `InputHelper#left_controller`, `#right_controller` and `#primary_controller` no longer leak about 48 KB per call
-  with Ruby 3.4, which crashed the Ruby VM after several minutes.
+- Collections such as `Session#input_sources` and `Frame#detected_planes` no longer leak up to 48 KB per call of
+  `first`, `find`, `any?` and similar methods with Ruby 3.4. `InputHelper#right_controller` was affected too, which
+  crashed the Ruby VM after several minutes.
+- `Session#request_animation_frame` no longer leaks when passed the same block on every frame.
 - Raise browser errors as the matching `WebXR::Error` subclass from every method, including attribute readers
   and writers, e.g. when reading `Anchor#anchor_space` after `#delete`.
 - `Session#mode` and `Session#ended?` no longer rely on properties that `XRSession` does not have.
