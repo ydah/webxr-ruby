@@ -79,6 +79,9 @@ click, so that is usually where a session is requested.
 Do not wait inside the block of `map`, `select` or `to_h`: in current versions of ruby.wasm, garbage
 collection can then corrupt the result. Use `each` and append to an array instead.
 
+Avoid recursion through blocks that is more than about 40 levels deep, e.g. to traverse a scene. It can
+abort the Ruby VM instead of raising a `SystemStackError`. Keep the nodes to visit in an array instead.
+
 ### Basic VR Session
 
 ```ruby

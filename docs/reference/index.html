@@ -44,6 +44,7 @@
 <h2 id="usage">Usage</h2>
 <p>Methods that wait for the browser, such as <code>session_supported?</code> and <code>request_session</code>, need an async context: use <code>&lt;script type=&quot;text/ruby&quot; data-eval=&quot;async&quot;&gt;</code> or <code>vm.evalAsync</code>. Blocks passed to this gem (<code>on</code>, <code>each_frame</code>, ...) can call them too. For blocks passed to other browser APIs, use <code>WebXR.callback { ... }</code>. Browsers only start immersive sessions in response to a user action such as a click, so that is usually where a session is requested.</p>
 <p>Do not wait inside the block of <code>map</code>, <code>select</code> or <code>to_h</code>: in current versions of ruby.wasm, garbage collection can then corrupt the result. Use <code>each</code> and append to an array instead.</p>
+<p>Avoid recursion through blocks that is more than about 40 levels deep, e.g. to traverse a scene. It can abort the Ruby VM instead of raising a <code>SystemStackError</code>. Keep the nodes to visit in an array instead.</p>
 <h3 id="usage-1">Basic VR Session</h3>
 <pre><code class="language-ruby">require &quot;webxr&quot;
 
