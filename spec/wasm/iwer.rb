@@ -437,7 +437,7 @@ test("example ar_hit_test") do
     DEVICE[:controllers][:right].updateButtonValue("trigger", 1)
     sleep_ms(20)
     DEVICE[:controllers][:right].updateButtonValue("trigger", 0)
-    wait_until { printed.string.include?("Placed an anchor at") }
+    wait_until { printed.string.include?("Placed a cube at") }
   end
   assert_equal true, output.end_with?("Session ended\n")
 end
