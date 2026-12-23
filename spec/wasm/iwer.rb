@@ -214,6 +214,22 @@ test("reading an expired frame raises InvalidStateError") do
   end
 end
 
+test("using a frame after waiting explains the error") do
+  with_session("immersive-vr") do |session, space|
+    error = nil
+    animation_loop = session.each_frame do |_time, frame|
+      next if error
+
+      frame.viewer_pose(space)
+      sleep_ms(5)
+      error ||= assert_raises(WebXR::InvalidStateError) { frame.viewer_pose(space) }
+    end
+    wait_until { error }
+    animation_loop.stop
+    assert_equal true, error.message.include?("until its block returns or waits for the browser")
+  end
+end
+
 test("planes and meshes") do
   with_session("immersive-ar", required_features: %w[plane-detection mesh-detection]) do |session, space|
     planes, meshes, planes_later, plane_pose = with_frame(session) do |frame|

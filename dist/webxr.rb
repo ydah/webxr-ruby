@@ -1180,7 +1180,23 @@ module WebXR
     def mark_inactive!
       @active = false
     end
+    protected
+    def js_prop(...)
+      super
+    rescue InvalidStateError => e
+      raise explain_expiry(e)
+    end
+    def js_call(...)
+      super
+    rescue InvalidStateError => e
+      raise explain_expiry(e)
+    end
     private
+    def explain_expiry(error)
+      return error if active?
+      InvalidStateError.new("#{error.message} A frame can only be used until its block returns or waits for the " \
+                            "browser, e.g. in HitTestResult#create_anchor or HapticActuator#pulse")
+    end
     def joint_matrices(js_spaces, base_space)
       transforms = js_new(:Float32Array, js_spaces[:length].to_i * 16)
       return nil unless js_call(:fillPoses, js_spaces, base_space, transforms) == true
