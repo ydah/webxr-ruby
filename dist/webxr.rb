@@ -440,6 +440,23 @@ module WebXR
         },
         transform(px, py, pz, pw, ox, oy, oz, ow) {
           return new XRRigidTransform({ x: px, y: py, z: pz, w: pw }, { x: ox, y: oy, z: oz, w: ow });
+        },
+        multiply(a, b) {
+          const { x, y, z, w } = a.orientation;
+          const p = a.position, q = b.position, o = b.orientation;
+          // Rotates q by the orientation of a: q + 2w(v × q) + 2v × (v × q), where v = (x, y, z)
+          const tx = 2 * (y * q.z - z * q.y), ty = 2 * (z * q.x - x * q.z), tz = 2 * (x * q.y - y * q.x);
+          return new XRRigidTransform({
+            x: p.x + q.x + w * tx + y * tz - z * ty,
+            y: p.y + q.y + w * ty + z * tx - x * tz,
+            z: p.z + q.z + w * tz + x * ty - y * tx,
+            w: 1
+          }, {
+            x: w * o.x + x * o.w + y * o.z - z * o.y,
+            y: w * o.y - x * o.z + y * o.w + z * o.x,
+            z: w * o.z + x * o.y - y * o.x + z * o.w,
+            w: w * o.w - x * o.x - y * o.y - z * o.z
+          });
         }
       }
     JS
@@ -458,6 +475,9 @@ module WebXR
         helpers.call(:transform, *coordinates)
       rescue JS::Error => e
         raise Error.from_js(e)
+      end
+      def multiply(first, second)
+        helpers.call(:multiply, first, second)
       end
       def object_id_of(js_object)
         @object_ids ||= JS.global[:WeakMap].new
@@ -1181,10 +1201,7 @@ module WebXR
       [o[:x], o[:y], o[:z], o[:w]]
     end
     def *(other)
-      RigidTransform.new(
-        position: transform_point(other.position),
-        orientation: multiply_quaternions(orientation, other.orientation)
-      )
+      RigidTransform.new(Interop.multiply(@js, other.js))
     end
     def transform_point(point)
       rotated = transform_direction(point)
@@ -1206,16 +1223,6 @@ module WebXR
     def coordinates(point)
       return [0, 0, 0, 1] unless point
       [point[:x] || 0, point[:y] || 0, point[:z] || 0, point[:w] || 1]
-    end
-    def multiply_quaternions(a, b)
-      ax, ay, az, aw = a.values_at(:x, :y, :z, :w)
-      bx, by, bz, bw = b.values_at(:x, :y, :z, :w)
-      {
-        x: aw * bx + ax * bw + ay * bz - az * by,
-        y: aw * by - ax * bz + ay * bw + az * bx,
-        z: aw * bz + ax * by - ay * bx + az * bw,
-        w: aw * bw - ax * bx - ay * by - az * bz
-      }
     end
   end
 end

@@ -64,10 +64,7 @@ module WebXR
     # @param other [RigidTransform]
     # @return [RigidTransform]
     def *(other)
-      RigidTransform.new(
-        position: transform_point(other.position),
-        orientation: multiply_quaternions(orientation, other.orientation)
-      )
+      RigidTransform.new(Interop.multiply(@js, other.js))
     end
 
     # Transform a point, applying both rotation and translation
@@ -103,17 +100,6 @@ module WebXR
       return [0, 0, 0, 1] unless point
 
       [point[:x] || 0, point[:y] || 0, point[:z] || 0, point[:w] || 1]
-    end
-
-    def multiply_quaternions(a, b)
-      ax, ay, az, aw = a.values_at(:x, :y, :z, :w)
-      bx, by, bz, bw = b.values_at(:x, :y, :z, :w)
-      {
-        x: aw * bx + ax * bw + ay * bz - az * by,
-        y: aw * by - ax * bz + ay * bw + az * bx,
-        z: aw * bz + ax * by - ay * bx + az * bw,
-        w: aw * bw - ax * bx - ay * by - az * bz
-      }
     end
   end
 end

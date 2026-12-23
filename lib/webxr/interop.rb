@@ -20,6 +20,23 @@ module WebXR
         },
         transform(px, py, pz, pw, ox, oy, oz, ow) {
           return new XRRigidTransform({ x: px, y: py, z: pz, w: pw }, { x: ox, y: oy, z: oz, w: ow });
+        },
+        multiply(a, b) {
+          const { x, y, z, w } = a.orientation;
+          const p = a.position, q = b.position, o = b.orientation;
+          // Rotates q by the orientation of a: q + 2w(v × q) + 2v × (v × q), where v = (x, y, z)
+          const tx = 2 * (y * q.z - z * q.y), ty = 2 * (z * q.x - x * q.z), tz = 2 * (x * q.y - y * q.x);
+          return new XRRigidTransform({
+            x: p.x + q.x + w * tx + y * tz - z * ty,
+            y: p.y + q.y + w * ty + z * tx - x * tz,
+            z: p.z + q.z + w * tz + x * ty - y * tx,
+            w: 1
+          }, {
+            x: w * o.x + x * o.w + y * o.z - z * o.y,
+            y: w * o.y - x * o.z + y * o.w + z * o.x,
+            z: w * o.z + x * o.y - y * o.x + z * o.w,
+            w: w * o.w - x * o.x - y * o.y - z * o.z
+          });
         }
       }
     JS
@@ -52,6 +69,13 @@ module WebXR
         helpers.call(:transform, *coordinates)
       rescue JS::Error => e
         raise Error.from_js(e)
+      end
+
+      # @param first [JS::Object] XRRigidTransform
+      # @param second [JS::Object] XRRigidTransform, applied before the first
+      # @return [JS::Object] XRRigidTransform
+      def multiply(first, second)
+        helpers.call(:multiply, first, second)
       end
 
       # Identity of a JS object, stable for as long as the object lives.

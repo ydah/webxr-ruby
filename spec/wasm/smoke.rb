@@ -228,6 +228,9 @@ test("transform multiplication matches applying the transforms in turn") do
   actual = (turn * move).transform_point(point)
   expected.each { |axis, value| raise "#{axis}: #{value} != #{actual[axis]}" unless (value - actual[axis]).abs < 1e-6 }
 
+  product = (turn * move).orientation_array.map { |value| value.round(6) }
+  assert_equal [0.5, 0.5, -0.5, 0.5], product
+
   identity = turn * turn.inverse
   assert_equal [0.0, 0.0, 0.0], identity.position_array.map { |value| value.round(6).abs }
 end

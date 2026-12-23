@@ -285,6 +285,8 @@ Every property read crosses the Ruby/JavaScript boundary, so avoid it in the ren
 - Pass matrices to WebGL without copying them to Ruby:
   `gl.uniformMatrix4fv(location, false, view.js_projection_matrix)`, and likewise `view.js_view_matrix`
   and `transform.js_matrix`.
+- Write `gl.call(:drawArrays, ...)` rather than `gl.drawArrays(...)` for calls that run many times per
+  frame. The latter checks whether the method exists each time, which takes more than twice as long.
 - Keep hold of poses, views and transforms within a frame. They cache their matrices, but
   `frame.viewer_pose` returns a new object each time.
 - Use `frame.hand_joints` instead of calling `frame.joint_pose` for each joint, and `frame.body_joints`

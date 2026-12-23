@@ -50,7 +50,7 @@
 - `#depth_in_meters` is only defined on `Depth::CPUInformation`, as in the specification.
 - Matrices, positions and orientations are cached and frozen.
 - Typed arrays are copied to Ruby in bulk.
-- `RigidTransform.new` and `RigidTransform#*` make fewer JS calls.
+- `RigidTransform.new` and `RigidTransform#*` make a single JS call.
 
 ## 0.1.0 - 2026-01-03
 

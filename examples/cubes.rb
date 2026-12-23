@@ -80,9 +80,10 @@ WebXR::Helpers::SessionManager.new.start_vr do |session, reference_space|
   renderer.run_frame_loop(clear_color: [0.1, 0.1, 0.2, 1.0]) do |_time, _frame, view, _viewport|
     gl.uniformMatrix4fv(projection, false, view.js_projection_matrix)
     gl.uniformMatrix4fv(view_matrix, false, view.js_view_matrix)
+    # gl.call(:drawArrays) is faster than gl.drawArrays
     spinning.each do |matrix|
-      gl.uniformMatrix4fv(model, false, matrix)
-      gl.drawArrays(triangles, 0, 36)
+      gl.call(:uniformMatrix4fv, model, false, matrix)
+      gl.call(:drawArrays, triangles, 0, 36)
     end
   end
 end
