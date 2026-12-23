@@ -18,6 +18,8 @@
 - `Session#request_animation_frame` no longer leaks when passed the same block on every frame.
 - Raise browser errors as the matching `WebXR::Error` subclass from every method, including attribute readers
   and writers, e.g. when reading `Anchor#anchor_space` after `#delete`.
+- Raise `NotSupportedError` naming the missing method or class when the browser lacks a feature, instead of an
+  obscure `TypeError`.
 - `Session#mode` and `Session#ended?` no longer rely on properties that `XRSession` does not have.
 - `Session#render_state` no longer returns stale values after `#update_render_state`.
 - `Session#request_animation_frame` yields a `Frame` as documented.

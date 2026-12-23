@@ -116,10 +116,13 @@ module WebXR
     # @param method [String, Symbol] Method name
     # @param args [Array] Arguments to pass
     # @return [JS::Object, nil]
+    # @raise [NotSupportedError] If the browser does not have the method
     # @raise [Error] If the JS method throws
     def js_call(method, *args)
       Interop.presence(@js.call(method, *args))
     rescue JS::Error => e
+      raise NotSupportedError, "#{method} is not supported by this browser" unless js_prop(method)
+
       raise Error.from_js(e)
     end
 
@@ -136,10 +139,13 @@ module WebXR
     # Construct an instance of a global JS class
     # @param class_name [Symbol] Name of the JS class
     # @return [JS::Object]
+    # @raise [NotSupportedError] If the browser does not have the class
     # @raise [Error] If the constructor throws
     def js_new(class_name, *args)
       JS.global[class_name].new(*args)
     rescue JS::Error => e
+      raise NotSupportedError, "#{class_name} is not supported by this browser" if JS.global[class_name] == nil
+
       raise Error.from_js(e)
     end
 

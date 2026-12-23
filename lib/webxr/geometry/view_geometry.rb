@@ -10,7 +10,8 @@ module WebXR
     end
 
     # Get the projection matrix without copying it to Ruby, e.g. to pass it to WebGL
-    # @return [JS::Object] Float32Array with 16 elements in column-major order
+    # @return [JS::Object, nil] Float32Array with 16 elements in column-major order, or nil for
+    #   depth information if the browser does not provide it
     def js_projection_matrix
       js_prop(:projectionMatrix)
     end

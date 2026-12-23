@@ -643,6 +643,7 @@ module WebXR
     def js_call(method, *args)
       Interop.presence(@js.call(method, *args))
     rescue JS::Error => e
+      raise NotSupportedError, "#{method} is not supported by this browser" unless js_prop(method)
       raise Error.from_js(e)
     end
     def js_await(promise)
@@ -653,6 +654,7 @@ module WebXR
     def js_new(class_name, *args)
       JS.global[class_name].new(*args)
     rescue JS::Error => e
+      raise NotSupportedError, "#{class_name} is not supported by this browser" if JS.global[class_name] == nil
       raise Error.from_js(e)
     end
     def to_js_object(hash)
@@ -731,7 +733,6 @@ module WebXR
       Session.new(js_await(js_call(:requestSession, mode, init)), mode: mode)
     end
     def offer_session(mode, **options)
-      raise NotSupportedError, "offerSession is not supported by this browser" unless js_prop(:offerSession)
       Session.new(js_await(js_call(:offerSession, mode, session_init(**options))), mode: mode)
     end
     def make_xr_compatible(context)

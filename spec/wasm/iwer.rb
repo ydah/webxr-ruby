@@ -231,6 +231,15 @@ test("reference space offsets and visibility changes") do
   end
 end
 
+test("features missing in the browser") do
+  with_session("immersive-vr") do |session, _space|
+    error = assert_raises(WebXR::NotSupportedError) { with_frame(session, &:image_tracking_results) }
+    assert_equal "getImageTrackingResults is not supported by this browser", error.message
+  end
+  error = assert_raises(WebXR::NotSupportedError) { WebXR::AR::Ray.new }
+  assert_equal "XRRay is not supported by this browser", error.message
+end
+
 test("input sources changing during a session") do
   with_session("immersive-vr") do |session, _space|
     wait_until { session.input_sources.size == 2 }

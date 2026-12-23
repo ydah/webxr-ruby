@@ -64,8 +64,6 @@ module WebXR
     # @return [Session] The created XR session
     # @raise [NotSupportedError] If the browser does not support offering sessions
     def offer_session(mode, **options)
-      raise NotSupportedError, "offerSession is not supported by this browser" unless js_prop(:offerSession)
-
       Session.new(js_await(js_call(:offerSession, mode, session_init(**options))), mode: mode)
     end
 

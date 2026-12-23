@@ -62,7 +62,7 @@ module WebXR
     end
 
     # Get the WebGL framebuffer
-    # @return [JS::Object] The WebGL framebuffer
+    # @return [JS::Object, nil] The WebGL framebuffer, or nil to render to the canvas
     def framebuffer
       js_prop(:framebuffer)
     end
