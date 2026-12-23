@@ -425,5 +425,5 @@ class XRSystem extends EventTarget {
 
 export function install() {
   Object.assign(globalThis, { DOMPointReadOnly, XRRigidTransform, XRRay, XRWebGLLayer, XRWebGLBinding, XRMediaBinding });
-  Object.defineProperty(globalThis.navigator, "xr", { value: new XRSystem() });
+  Object.defineProperty(globalThis.navigator, "xr", { value: new XRSystem(), configurable: true });
 }

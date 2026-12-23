@@ -337,6 +337,22 @@ test("waiting in a block where ruby.wasm can corrupt the result logs a warning")
   assert_equal true, warnings[0].to_s.include?("in the block of Array#map can corrupt the result")
 end
 
+test("SessionManager explains why WebXR is missing") do
+  JS.eval("globalThis.savedXR = navigator.xr; Object.defineProperty(navigator, 'xr', { value: undefined, configurable: true, writable: true })")
+  WebXR::System.reset_instance!
+  messages = []
+  [false, true].each do |secure|
+    JS.global[:isSecureContext] = secure
+    error = assert_raises(WebXR::NotSupportedError) { WebXR::Helpers::SessionManager.new.start_vr }
+    messages << error.message
+  end
+  assert_equal ["WebXR is not available: the page must be loaded over HTTPS or from localhost",
+                "WebXR is not available in this browser"], messages
+ensure
+  JS.eval("Object.defineProperty(navigator, 'xr', { value: globalThis.savedXR, configurable: true, writable: true })")
+  WebXR::System.reset_instance!
+end
+
 test("collections yield the same values when left early") do
   sources = new_session.input_sources
   hand = sources.first.hand

@@ -2973,7 +2973,7 @@ module WebXR
       end
       def start_session(mode, reference_space_type: ReferenceSpaceType::LOCAL_FLOOR,
                         required_features: [], **options)
-        raise NotSupportedError, "WebXR not available" unless available?
+        raise NotSupportedError, unavailable_message unless available?
         session = @xr_system.request_session(
           mode, required_features: required_features | features_for(reference_space_type), **options
         )
@@ -3009,6 +3009,10 @@ module WebXR
         start_session(SessionMode::INLINE, reference_space_type: reference_space_type, **options, &block)
       end
       private
+      def unavailable_message
+        return "WebXR is not available: the page must be loaded over HTTPS or from localhost" if JS.global[:isSecureContext] == false
+        "WebXR is not available in this browser"
+      end
       def features_for(reference_space_type)
         reference_space_type == ReferenceSpaceType::VIEWER ? [] : [reference_space_type]
       end

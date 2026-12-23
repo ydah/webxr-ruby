@@ -22,6 +22,7 @@
   and writers, e.g. when reading `Anchor#anchor_space` after `#delete`.
 - Raise `NotSupportedError` naming the missing method or class when the browser lacks a feature, instead of an
   obscure `TypeError`.
+- `SessionManager` says so when WebXR is missing because the page was not loaded over HTTPS.
 - `Session#mode` and `Session#ended?` no longer rely on properties that `XRSession` does not have.
 - `Session#render_state` no longer returns stale values after `#update_render_state`.
 - `Session#request_animation_frame` yields a `Frame` as documented.

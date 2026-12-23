@@ -9,7 +9,7 @@
 
 require "webxr"
 
-raise WebXR::NotSupportedError, "WebXR is not available in this browser" unless WebXR.available?
+raise WebXR::NotSupportedError, "WebXR needs a supporting browser, and HTTPS or localhost" unless WebXR.available?
 
 xr = WebXR.system
 unless xr.session_supported?(WebXR::SessionMode::IMMERSIVE_VR)

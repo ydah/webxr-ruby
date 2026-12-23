@@ -66,7 +66,8 @@ draw with WebGL and react to the controllers.
 - [ruby.wasm](https://github.com/ruby/ruby.wasm) runtime (for browser execution), preferably with Ruby 4.0.
   It uses about 250 MB more memory than Ruby 3.4.1, but there, using `break` or `rescue` on every frame
   causes a `SystemStackError` every few seconds
-- WebXR-compatible browser (Chrome, Edge, Firefox, etc.)
+- WebXR-compatible browser, e.g. Meta Quest Browser, Chrome or Edge. Firefox and Safari do not support WebXR
+- A page loaded over HTTPS or from `localhost`. Browsers hide WebXR from other pages
 
 ## Usage
 
@@ -325,6 +326,8 @@ bundle exec rake bundle
 
 # Try the examples at http://localhost:8000/examples/run_ruby.html (requires the webrick gem)
 ruby examples/server.rb
+# To open them at the same address on an Android headset or phone connected by USB
+adb reverse tcp:8000 tcp:8000
 
 # Generate documentation
 bundle exec rake doc
