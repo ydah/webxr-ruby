@@ -63,24 +63,3 @@ RSpec.describe WebXR::Hand::Hand do
     end
   end
 end
-
-# Add mock helper for hand
-module MockHelpers
-  def mock_hand
-    joints = {}
-    WebXR::Hand::JOINTS.each do |name|
-      joints[name] = mock_joint_space(name)
-    end
-
-    JS::Object.new({
-      "size" => 25,
-      "get" => ->(name) { joints[name] }
-    })
-  end
-
-  def mock_joint_space(name = "wrist")
-    JS::Object.new({
-      "jointName" => name
-    })
-  end
-end

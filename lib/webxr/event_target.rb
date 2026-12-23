@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+module WebXR
+  # Event listener bookkeeping for wrappers around a JS EventTarget
+  # @api private
+  module EventTarget
+    private
+
+    # @param event [String] The JS event name
+    # @param block [Proc, nil] Called with the wrapped event
+    # @yield [JS::Object] Wraps the JS event object
+    # @return [Proc, nil] The block, to be passed to #remove_listener
+    def add_listener(event, block)
+      return nil unless block
+
+      listeners = listeners_for(event)
+      return block if listeners.key?(block)
+
+      listeners[block] = Interop.callback { |js_event| block.call(yield(js_event)) }
+      js_call(:addEventListener, event, listeners[block])
+      block
+    end
+
+    # @param event [String] The JS event name
+    # @param block [Proc, nil] If nil, all listeners for the event are removed
+    # @return [void]
+    def remove_listener(event, block = nil)
+      listeners = listeners_for(event)
+      (block ? [block] : listeners.keys).each do |key|
+        js_callback = listeners.delete(key)
+        js_call(:removeEventListener, event, js_callback) if js_callback
+      end
+      nil
+    end
+
+    def listeners_for(event)
+      @listeners ||= {}
+      @listeners[event] ||= {}.compare_by_identity
+    end
+  end
+end

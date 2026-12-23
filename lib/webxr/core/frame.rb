@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
-require "set"
-
 module WebXR
   # XRFrame - Represents a single frame of an XR session
   # Contains pose and timing information for rendering
   class Frame < JSWrapper
     # @param js_frame [JS::Object] The XRFrame JavaScript object
-    def initialize(js_frame)
+    # @param session [Session, nil] The session this frame belongs to, if already wrapped
+    def initialize(js_frame, session = nil)
       super(js_frame)
+      @session = session
       @active = true
       @animation_frame = true
     end
@@ -16,7 +16,7 @@ module WebXR
     # Get the session this frame belongs to
     # @return [Session]
     def session
-      Session.new(js_prop(:session))
+      @session ||= Session.new(js_prop(:session))
     end
 
     # Get the predicted display time
@@ -58,26 +58,41 @@ module WebXR
     end
 
     # Fill joint poses for an entire hand
-    # @param hand [Hand::Hand] The hand object
+    # @param _hand [Hand::Hand] Unused, kept for compatibility
     # @param base_space [Space] The base reference space
     # @param joint_spaces [Array<Hand::JointSpace>] Array of joint spaces
     # @param float32_array [JS::Object] Float32Array to fill
     # @return [Boolean] True if all poses were filled
-    def fill_joint_poses(hand, base_space, joint_spaces, float32_array)
-      js_call(:fillJointPoses, joint_spaces.map(&:js), base_space.js, float32_array)
+    def fill_joint_poses(_hand, base_space, joint_spaces, float32_array)
+      fill_poses(joint_spaces, base_space, float32_array)
     end
 
-    # Fill a transform array from poses
-    # @param poses [Array<Pose>] Array of poses
-    # @param float32_array [JS::Object] Float32Array to fill
+    # Fill a transform array with the poses of many spaces in a single call
+    # @param spaces [Array<Space>] Array of spaces
+    # @param base_space [Space] The base reference space
+    # @param float32_array [JS::Object] Float32Array to fill with 16 elements per space
     # @return [Boolean] True if all transforms were filled
-    def fill_poses(spaces, base_space_or_float32_array, float32_array = nil)
-      js_spaces = spaces.map(&:js)
+    def fill_poses(spaces, base_space, float32_array)
+      js_call(:fillPoses, spaces, base_space, float32_array) == true
+    end
 
-      if float32_array.nil?
-        js_call(:fillPoses, js_spaces, base_space_or_float32_array)
-      else
-        js_call(:fillPoses, js_spaces, base_space_or_float32_array.js, float32_array)
+    # Get the poses of all joints of a hand in a few JS calls, which is much
+    # faster than calling #joint_pose for each joint.
+    # @param hand [Hand::Hand] The hand object
+    # @param base_space [Space] The base reference space
+    # @return [Hash{String=>Hand::JointData}, nil] Joint data by joint name,
+    #   or nil if any joint is not tracked
+    def hand_joints(hand, base_space)
+      js_spaces = JS.global[:Array].call(:from, hand.js.call(:values))
+      count = js_spaces[:length].to_i
+      transforms = js_new(:Float32Array, count * 16)
+      radii = js_new(:Float32Array, count)
+      return nil unless js_call(:fillPoses, js_spaces, base_space, transforms) == true &&
+                        js_call(:fillJointRadii, js_spaces, radii) == true
+
+      matrices = Interop.numbers(transforms, :Float32Array).each_slice(16)
+      Hand::JOINTS.zip(matrices, Interop.numbers(radii, :Float32Array)).to_h do |name, matrix, radius|
+        [name, Hand::JointData.new(name:, matrix:, radius:)]
       end
     end
 
@@ -86,7 +101,7 @@ module WebXR
     # @param float32_array [JS::Object] Float32Array to fill
     # @return [Boolean] True if all radii were filled
     def fill_joint_radii(joint_spaces, float32_array)
-      js_call(:fillJointRadii, joint_spaces.map(&:js), float32_array)
+      js_call(:fillJointRadii, joint_spaces, float32_array) == true
     end
 
     # Get hit test results
@@ -111,25 +126,19 @@ module WebXR
     end
     alias get_hit_test_results_for_transient_input hit_test_results_for_transient_input
 
-    # Create an anchor at a pose
+    # Create an anchor at a pose. This waits for a promise, so the frame is no
+    # longer active when it returns.
     # @param pose [RigidTransform] The transform for the anchor
     # @param space [Space] The space for the anchor
     # @return [AR::Anchor]
     def create_anchor(pose, space)
-      promise = js_call(:createAnchor, pose.js, space.js)
-      js_anchor = js_await(promise)
-      AR::Anchor.new(js_anchor)
+      AR::Anchor.new(js_await(js_call(:createAnchor, pose, space)))
     end
 
     # Get tracked anchors
     # @return [Set<AR::Anchor>]
     def tracked_anchors
-      js_anchors = js_prop(:trackedAnchors)
-      return Set.new if js_anchors.nil?
-
-      anchors = Set.new
-      js_anchors.call(:forEach, ->(js_anchor) { anchors << AR::Anchor.new(js_anchor) })
-      anchors
+      AR::AnchorSet.new(js_prop(:trackedAnchors)).to_set
     end
 
     # Get the light estimate

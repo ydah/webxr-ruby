@@ -31,17 +31,6 @@ module WebXR
       def semantic_label
         js_string(:semanticLabel)
       end
-
-      private
-
-      def point_to_hash(point)
-        {
-          x: point[:x].to_f,
-          y: point[:y].to_f,
-          z: point[:z].to_f,
-          w: point[:w].to_f
-        }
-      end
     end
   end
 end

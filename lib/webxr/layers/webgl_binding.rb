@@ -6,8 +6,7 @@ module WebXR
     # @param session [Session] The XR session
     # @param context [JS::Object] The WebGL2 rendering context
     def initialize(session, context)
-      js_binding = JS.global[:XRWebGLBinding].new(session.js, context)
-      super(js_binding)
+      super(js_new(:XRWebGLBinding, session, context))
       @context = context
     end
 
@@ -17,41 +16,42 @@ module WebXR
       js_float(:nativeProjectionScaleFactor) || 1.0
     end
 
-    # Check if HDR is supported
+    # Check if the compositor uses the depth values of projection layers
     # @return [Boolean]
-    def hdr_supported?
+    def uses_depth_values?
       js_bool(:usesDepthValues)
     end
-    alias uses_depth_values? hdr_supported?
+    # @deprecated Misnamed. Use {#uses_depth_values?}.
+    alias hdr_supported? uses_depth_values?
 
     # Create a projection layer.
     # @return [ProjectionLayer]
     def create_projection_layer(**options)
-      ProjectionLayer.new(js_call(:createProjectionLayer, to_layer_options(options)))
+      ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)))
     end
 
     # Create a quad layer.
     # @return [QuadLayer]
     def create_quad_layer(**options)
-      QuadLayer.new(js_call(:createQuadLayer, to_layer_options(options)))
+      QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)))
     end
 
     # Create a cylinder layer.
     # @return [CylinderLayer]
     def create_cylinder_layer(**options)
-      CylinderLayer.new(js_call(:createCylinderLayer, to_layer_options(options)))
+      CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)))
     end
 
     # Create an equirectangular layer.
     # @return [EquirectLayer]
     def create_equirect_layer(**options)
-      EquirectLayer.new(js_call(:createEquirectLayer, to_layer_options(options)))
+      EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)))
     end
 
     # Create a cube layer.
     # @return [CubeLayer]
     def create_cube_layer(**options)
-      CubeLayer.new(js_call(:createCubeLayer, to_layer_options(options)))
+      CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)))
     end
 
     # Get a sub-image for a layer
@@ -108,18 +108,5 @@ module WebXR
       js_call(:foveateBoundTexture, target, fixed_foveation)
     end
 
-    private
-
-    def to_layer_options(options)
-      js_options = JS.eval("({})")
-      options.each do |key, value|
-        js_options[camelize_option(key)] = to_js_value(value) unless value.nil?
-      end
-      js_options
-    end
-
-    def camelize_option(key)
-      key.to_s.gsub(/_([a-z])/) { Regexp.last_match(1).upcase }
-    end
   end
 end

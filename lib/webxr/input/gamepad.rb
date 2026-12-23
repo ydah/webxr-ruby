@@ -72,14 +72,18 @@ module WebXR
     # @param index [Integer] The axis index
     # @return [Float]
     def axis(index)
-      axes[index] || 0.0
+      js_axes = js_prop(:axes)
+      value = js_axes && Interop.presence(js_axes[index])
+      value.to_f
     end
 
     # Get a specific button
     # @param index [Integer] The button index
     # @return [GamepadButton, nil]
     def button(index)
-      buttons[index]
+      js_buttons = js_prop(:buttons)
+      js_button = js_buttons && Interop.presence(js_buttons[index])
+      js_button && GamepadButton.new(js_button)
     end
 
     # Get the thumbstick X axis (typically axis 2)

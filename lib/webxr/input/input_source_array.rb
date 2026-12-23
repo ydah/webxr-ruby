@@ -7,25 +7,24 @@ module WebXR
 
     # @param js_array [JS::Object] The XRInputSourceArray JavaScript object
     def initialize(js_array)
-      super(js_array || JS.eval("[]"))
+      super(js_array || [].to_js)
     end
 
     # Iterate over each input source
     # @yield [InputSource] Each input source
     # @return [Enumerator, void]
     def each(&block)
-      return enum_for(:each) unless block_given?
+      return enum_for(:each) { length } unless block_given?
 
-      length.times do |i|
-        yield self[i]
-      end
+      js_array_to_a(@js).each { |js_source| yield InputSource.new(js_source) }
+      self
     end
 
     # Get an input source by index
     # @param index [Integer] The index
     # @return [InputSource, nil]
     def [](index)
-      js_source = @js[index]
+      js_source = Interop.presence(@js[index])
       return nil if js_source.nil?
 
       InputSource.new(js_source)
@@ -42,12 +41,6 @@ module WebXR
     # @return [Boolean]
     def empty?
       length.zero?
-    end
-
-    # Get the first input source
-    # @return [InputSource, nil]
-    def first
-      self[0]
     end
 
     # Get the last input source

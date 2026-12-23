@@ -11,31 +11,17 @@ module WebXR
 
       # @return [Array<Float>]
       def spherical_harmonics_coefficients
-        js_array = js_prop(:sphericalHarmonicsCoefficients)
-        js_array_to_a(js_array).map(&:to_f)
+        js_floats(:sphericalHarmonicsCoefficients)
       end
 
       # @return [Hash, nil]
       def primary_light_direction
-        point_to_hash(js_prop(:primaryLightDirection))
+        js_point(:primaryLightDirection)
       end
 
       # @return [Hash, nil]
       def primary_light_intensity
-        point_to_hash(js_prop(:primaryLightIntensity))
-      end
-
-      private
-
-      def point_to_hash(point)
-        return nil if point.nil?
-
-        {
-          x: point[:x].to_f,
-          y: point[:y].to_f,
-          z: point[:z].to_f,
-          w: point[:w].to_f
-        }
+        js_point(:primaryLightIntensity)
       end
     end
   end

@@ -4,8 +4,10 @@ module WebXR
   # XRSessionEvent - Base event for session-related events
   class SessionEvent < JSWrapper
     # @param js_event [JS::Object] The JavaScript event object
-    def initialize(js_event)
+    # @param session [Session, nil] The session that fired the event, if already wrapped
+    def initialize(js_event, session = nil)
       super(js_event)
+      @session = session
     end
 
     # Get the event type
@@ -17,7 +19,7 @@ module WebXR
     # Get the session associated with this event
     # @return [Session]
     def session
-      Session.new(js_prop(:session))
+      @session ||= Session.new(js_prop(:session))
     end
 
     # Get the event timestamp

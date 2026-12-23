@@ -23,21 +23,8 @@ module WebXR
       return [] if js_bounds.nil?
 
       js_array_to_a(js_bounds).map do |js_point|
-        {
-          x: js_point[:x].to_f,
-          y: js_point[:y].to_f,
-          z: js_point[:z].to_f,
-          w: js_point[:w].to_f
-        }
+        point_to_hash(js_point)
       end
-    end
-
-    # Create a new bounded reference space with an offset transform
-    # @param origin_offset [RigidTransform] The offset transform
-    # @return [BoundedReferenceSpace]
-    def with_origin_offset(origin_offset)
-      js_space = js_call(:getOffsetReferenceSpace, origin_offset.js)
-      BoundedReferenceSpace.new(js_space)
     end
   end
 end

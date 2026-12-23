@@ -3,11 +3,14 @@
 require_relative "webxr/version"
 require_relative "webxr/errors"
 require_relative "webxr/constants"
+require_relative "webxr/interop"
+require_relative "webxr/event_target"
 require_relative "webxr/js_wrapper"
 
 # Core classes
 require_relative "webxr/core/system"
 require_relative "webxr/core/session"
+require_relative "webxr/core/animation_loop"
 require_relative "webxr/core/frame"
 require_relative "webxr/core/render_state"
 
@@ -20,6 +23,7 @@ require_relative "webxr/spaces/bounded_reference_space"
 require_relative "webxr/geometry/rigid_transform"
 require_relative "webxr/geometry/pose"
 require_relative "webxr/geometry/viewer_pose"
+require_relative "webxr/geometry/view_geometry"
 require_relative "webxr/geometry/view"
 require_relative "webxr/geometry/viewport"
 require_relative "webxr/geometry/visibility_mask"
@@ -70,6 +74,7 @@ require_relative "webxr/dom/overlay_event"
 # Hand Tracking
 require_relative "webxr/hand/joint_space"
 require_relative "webxr/hand/joint_pose"
+require_relative "webxr/hand/joint_data"
 require_relative "webxr/hand/hand"
 
 # AR Features
@@ -89,6 +94,7 @@ require_relative "webxr/real_world/mesh_set"
 require_relative "webxr/depth/information"
 require_relative "webxr/depth/cpu_information"
 require_relative "webxr/depth/webgl_information"
+require_relative "webxr/depth/gpu_information"
 
 # Lighting Estimation
 require_relative "webxr/lighting/probe"

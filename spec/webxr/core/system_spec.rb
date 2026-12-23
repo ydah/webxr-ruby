@@ -52,10 +52,29 @@ RSpec.describe WebXR::System do
       system = described_class.instance
       expect(system.session_supported?("immersive-vr")).to be true
     end
+
+    it "returns false for unsupported modes" do
+      JS.global["navigator"]["xr"]["isSessionSupported"] = ->(_mode) { false }
+      expect(described_class.instance.session_supported?("immersive-ar")).to be false
+    end
   end
 
   describe "#request_session" do
     before { mock_xr_system(available: true) }
+
+    {
+      "NotSupportedError" => WebXR::NotSupportedError,
+      "SecurityError" => WebXR::SecurityError,
+      "InvalidStateError" => WebXR::InvalidStateError,
+      "NotAllowedError" => WebXR::NotAllowedError,
+      "TypeError" => WebXR::Error
+    }.each do |name, error_class|
+      it "raises #{error_class} when the browser rejects with #{name}" do
+        JS.global["navigator"]["xr"]["requestSession"] = ->(_mode, _options) { JS::Error.of(name, "denied") }
+        expect { described_class.instance.request_session("immersive-vr") }
+          .to raise_error(an_instance_of(error_class).and(having_attributes(message: "#{name}: denied")))
+      end
+    end
 
     it "returns a Session object" do
       system = described_class.instance

@@ -6,13 +6,19 @@ module WebXR
     # Get the input source that triggered this event
     # @return [InputSource]
     def input_source
-      InputSource.new(js_prop(:inputSource))
+      @input_source ||= InputSource.new(js_prop(:inputSource))
+    end
+
+    # Get the session associated with this event
+    # @return [Session]
+    def session
+      frame.session
     end
 
     # Get the frame at the time of the event
     # @return [Frame]
     def frame
-      Frame.new(js_prop(:frame))
+      @frame ||= Frame.new(js_prop(:frame), @session)
     end
 
     # Convenience method to get the handedness

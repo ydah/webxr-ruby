@@ -3,6 +3,8 @@
 module WebXR
   # XRView - Represents a single view (eye) for rendering
   class View < JSWrapper
+    include ViewGeometry
+
     # @param js_view [JS::Object] The XRView JavaScript object
     def initialize(js_view)
       super(js_view)
@@ -11,26 +13,13 @@ module WebXR
     # Get the eye this view is for
     # @return [String] "left", "right", or "none"
     def eye
-      js_string(:eye) || Eye::NONE
+      @eye ||= js_string(:eye) || Eye::NONE
     end
 
     # Get the view index for layer APIs.
     # @return [Integer, nil]
     def index
       js_int(:index)
-    end
-
-    # Get the 4x4 projection matrix
-    # @return [Array<Float>] 16-element array in column-major order
-    def projection_matrix
-      js_matrix = js_prop(:projectionMatrix)
-      js_array_to_a(js_matrix).map(&:to_f)
-    end
-
-    # Get the view transform
-    # @return [RigidTransform]
-    def transform
-      RigidTransform.new(js_prop(:transform))
     end
 
     # Get the raw camera for this view when raw-camera-access is enabled.
@@ -86,13 +75,6 @@ module WebXR
     # @return [Boolean]
     def first_person_observer?
       js_bool(:isFirstPersonObserver)
-    end
-
-    # Get the view matrix (inverse of transform)
-    # Useful for rendering calculations
-    # @return [Array<Float>] 16-element array in column-major order
-    def view_matrix
-      transform.inverse.matrix
     end
   end
 end

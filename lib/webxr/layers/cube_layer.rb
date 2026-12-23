@@ -19,15 +19,7 @@ module WebXR
 
     # @return [Hash, nil]
     def orientation
-      point = js_prop(:orientation)
-      return nil if point.nil?
-
-      {
-        x: point[:x].to_f,
-        y: point[:y].to_f,
-        z: point[:z].to_f,
-        w: point[:w].to_f
-      }
+      js_point(:orientation)
     end
 
     # @param value [Hash]

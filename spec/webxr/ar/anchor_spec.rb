@@ -37,7 +37,7 @@ RSpec.describe WebXR::AR::Anchor do
 end
 
 RSpec.describe WebXR::AR::AnchorSet do
-  let(:js_anchor_set) { mock_anchor_set }
+  let(:js_anchor_set) { mock_set([mock_anchor, mock_anchor]) }
   let(:anchor_set) { described_class.new(js_anchor_set) }
 
   describe "#size" do
@@ -52,26 +52,15 @@ RSpec.describe WebXR::AR::AnchorSet do
     end
 
     it "returns true for empty set" do
-      empty_set = described_class.new(JS::Object.new({ "size" => 0, "forEach" => ->(_cb) {} }))
+      empty_set = described_class.new(mock_set([]))
       expect(empty_set.empty?).to be true
     end
   end
-end
 
-module MockHelpers
-  def mock_anchor
-    JS::Object.new({
-      "anchorSpace" => JS::Object.new({}),
-      "delete" => -> {},
-      "requestPersistentHandle" => -> { "anchor-1" }
-    })
-  end
-
-  def mock_anchor_set
-    anchors = [mock_anchor, mock_anchor]
-    JS::Object.new({
-      "size" => 2,
-      "forEach" => ->(callback) { anchors.each { |a| callback.call(a) } }
-    })
+  describe "#each" do
+    it "wraps every anchor and lets the block break out" do
+      expect(anchor_set.to_a).to all(be_a(WebXR::AR::Anchor))
+      expect(anchor_set.first).to be_a(WebXR::AR::Anchor)
+    end
   end
 end

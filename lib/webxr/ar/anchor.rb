@@ -35,48 +35,16 @@ module WebXR
       # Allows the anchor to be restored in future sessions
       # @return [String] The persistent handle
       def request_persistent_handle
-        promise = js_call(:requestPersistentHandle)
-        js_await(promise).to_s
+        js_await(js_call(:requestPersistentHandle)).to_s
       end
     end
 
     # XRAnchorSet - A set of anchors
-    class AnchorSet < JSWrapper
-      include Enumerable
+    class AnchorSet < JSSet
+      private
 
-      # @param js_anchor_set [JS::Object] The XRAnchorSet JavaScript object
-      def initialize(js_anchor_set)
-        super(js_anchor_set)
-      end
-
-      # Get the number of anchors
-      # @return [Integer]
-      def size
-        js_int(:size) || 0
-      end
-      alias length size
-
-      # Iterate over all anchors
-      # @yield [Anchor] Each anchor in the set
-      # @return [Enumerator, void]
-      def each(&block)
-        return enum_for(:each) unless block_given?
-
-        js_call(:forEach, ->(js_anchor) { yield Anchor.new(js_anchor) })
-      end
-
-      # Check if the set is empty
-      # @return [Boolean]
-      def empty?
-        size.zero?
-      end
-
-      # Convert to array
-      # @return [Array<Anchor>]
-      def to_a
-        anchors = []
-        each { |anchor| anchors << anchor }
-        anchors
+      def wrap_item(js_anchor)
+        Anchor.new(js_anchor)
       end
     end
   end

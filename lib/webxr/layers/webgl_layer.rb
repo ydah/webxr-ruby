@@ -14,16 +14,10 @@ module WebXR
     # @param framebuffer_scale_factor [Float] Framebuffer scale factor
     def initialize(session, context, antialias: true, depth: true, stencil: false,
                    alpha: true, ignore_depth_values: false, framebuffer_scale_factor: 1.0)
-      js_options = JS.eval("({})")
-      js_options[:antialias] = antialias
-      js_options[:depth] = depth
-      js_options[:stencil] = stencil
-      js_options[:alpha] = alpha
-      js_options[:ignoreDepthValues] = ignore_depth_values
-      js_options[:framebufferScaleFactor] = framebuffer_scale_factor
-
-      js_layer = JS.global[:XRWebGLLayer].new(session.js, context, js_options)
-      super(js_layer)
+      js_options = to_js_object(
+        antialias:, depth:, stencil:, alpha:, ignore_depth_values:, framebuffer_scale_factor:
+      )
+      super(js_new(:XRWebGLLayer, session, context, js_options))
       @context = context
     end
 
@@ -87,10 +81,10 @@ module WebXR
 
     # Get the viewport for a specific view
     # @param view [View] The XR view
-    # @return [Viewport]
+    # @return [Viewport, nil] nil if the view has no viewport in this layer
     def viewport(view)
-      js_viewport = js_call(:getViewport, view.js)
-      Viewport.new(js_viewport)
+      js_viewport = js_call(:getViewport, view)
+      js_viewport && Viewport.new(js_viewport)
     end
 
     # Get the framebuffer dimensions as a hash

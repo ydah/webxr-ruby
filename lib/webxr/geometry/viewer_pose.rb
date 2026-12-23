@@ -12,22 +12,19 @@ module WebXR
     # Get all views (typically one per eye)
     # @return [Array<View>]
     def views
-      js_views = js_prop(:views)
-      return [] if js_views.nil?
-
-      js_array_to_a(js_views).map { |v| View.new(v) }
+      @views ||= js_array_to_a(js_prop(:views)).map { |v| View.new(v) }.freeze
     end
 
     # Get the left eye view
     # @return [View, nil]
     def left_view
-      views.find { |v| v.eye == Eye::LEFT }
+      views.find(&:left?)
     end
 
     # Get the right eye view
     # @return [View, nil]
     def right_view
-      views.find { |v| v.eye == Eye::RIGHT }
+      views.find(&:right?)
     end
 
     # Iterate over each view

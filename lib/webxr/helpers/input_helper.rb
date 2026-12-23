@@ -15,28 +15,20 @@ module WebXR
       def initialize(session, reference_space)
         @session = session
         @reference_space = reference_space
-        @select_callbacks = []
-        @squeeze_callbacks = []
       end
 
       # Register a callback for select events
       # @yield [InputSource, InputSourceEvent, Pose] Called on select
-      # @return [void]
+      # @return [Proc, nil] The handler, to be passed to Session#off
       def on_select(&block)
-        return unless block_given?
-
-        @select_callbacks << block
-        setup_select_listener if @select_callbacks.size == 1
+        on_input(:select, block)
       end
 
       # Register a callback for squeeze events
       # @yield [InputSource, InputSourceEvent, Pose] Called on squeeze
-      # @return [void]
+      # @return [Proc, nil] The handler, to be passed to Session#off
       def on_squeeze(&block)
-        return unless block_given?
-
-        @squeeze_callbacks << block
-        setup_squeeze_listener if @squeeze_callbacks.size == 1
+        on_input(:squeeze, block)
       end
 
       # Iterate over each controller (tracked pointers)
@@ -94,48 +86,41 @@ module WebXR
         gamepad = source.gamepad
         return {} if gamepad.nil?
 
+        thumbstick = button_state(gamepad.thumbstick)
+        touchpad = button_state(gamepad.touchpad)
         {
-          trigger: {
-            pressed: gamepad.trigger&.pressed?,
-            touched: gamepad.trigger&.touched?,
-            value: gamepad.trigger&.value || 0.0
-          },
-          squeeze: {
-            pressed: gamepad.squeeze&.pressed?,
-            touched: gamepad.squeeze&.touched?,
-            value: gamepad.squeeze&.value || 0.0
-          },
-          thumbstick: {
-            x: gamepad.thumbstick_x,
-            y: gamepad.thumbstick_y,
-            pressed: gamepad.thumbstick&.pressed?,
-            touched: gamepad.thumbstick&.touched?
-          },
-          touchpad: {
-            x: gamepad.touchpad_x,
-            y: gamepad.touchpad_y,
-            pressed: gamepad.touchpad&.pressed?,
-            touched: gamepad.touchpad&.touched?
-          }
+          trigger: button_state(gamepad.trigger),
+          squeeze: button_state(gamepad.squeeze),
+          thumbstick: { x: gamepad.thumbstick_x, y: gamepad.thumbstick_y, **thumbstick.slice(:pressed, :touched) },
+          touchpad: { x: gamepad.touchpad_x, y: gamepad.touchpad_y, **touchpad.slice(:pressed, :touched) }
         }
+      end
+
+      # Check if a tracked hand is pinching its thumb and index finger
+      # @param source [InputSource] The input source
+      # @param frame [Frame] The current frame
+      # @param threshold [Float] Maximum distance between the finger tips in meters
+      # @return [Boolean]
+      def pinching?(source, frame, threshold: 0.02)
+        hand = source.hand
+        joints = hand && frame.hand_joints(hand, @reference_space)
+        return false unless joints
+
+        joints["thumb-tip"].distance_to(joints["index-finger-tip"]) < threshold
       end
 
       private
 
-      def setup_select_listener
-        @session.on(:select) do |event|
-          source = event.input_source
-          pose = event.pose(@reference_space)
-          @select_callbacks.each { |cb| cb.call(source, event, pose) }
+      def on_input(event_type, block)
+        return nil unless block
+
+        @session.on(event_type) do |event|
+          block.call(event.input_source, event, event.pose(@reference_space))
         end
       end
 
-      def setup_squeeze_listener
-        @session.on(:squeeze) do |event|
-          source = event.input_source
-          pose = event.pose(@reference_space)
-          @squeeze_callbacks.each { |cb| cb.call(source, event, pose) }
-        end
+      def button_state(button)
+        { pressed: button&.pressed?, touched: button&.touched?, value: button&.value || 0.0 }
       end
     end
   end

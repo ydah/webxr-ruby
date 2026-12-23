@@ -15,8 +15,7 @@ module WebXR
       # @param expression [String, Symbol]
       # @return [Float, nil]
       def [](expression)
-        value = js_call(:get, expression.to_s)
-        value.nil? ? nil : value.to_f
+        js_call(:get, expression.to_s)&.to_f
       end
       alias get []
 

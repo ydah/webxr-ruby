@@ -14,12 +14,12 @@ module WebXR
 
       # @return [Array<Float>]
       def vertices
-        js_array_to_a(js_prop(:vertices)).map(&:to_f)
+        js_floats(:vertices)
       end
 
       # @return [Array<Integer>]
       def indices
-        js_array_to_a(js_prop(:indices)).map(&:to_i)
+        js_uints(:indices)
       end
 
       # @return [Float, nil]

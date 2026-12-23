@@ -4,6 +4,8 @@ module WebXR
   # XRSystem - Entry point for WebXR API
   # Accessed via navigator.xr in JavaScript
   class System < JSWrapper
+    include EventTarget
+
     @instance = nil
 
     class << self
@@ -11,8 +13,8 @@ module WebXR
       # @return [System, nil] The XRSystem instance, or nil if WebXR is not available
       def instance
         @instance ||= begin
-          js_xr = JS.global[:navigator][:xr]
-          js_xr.nil? ? nil : new(js_xr)
+          js_xr = Interop.presence(JS.global[:navigator][:xr])
+          js_xr && new(js_xr)
         end
       end
 
@@ -29,20 +31,11 @@ module WebXR
       end
     end
 
-    # @param js_xr [JS::Object] The navigator.xr JavaScript object
-    def initialize(js_xr)
-      super(js_xr)
-      @device_change_callbacks = []
-      @device_change_js_callback = nil
-    end
-
     # Check if a session mode is supported
     # @param mode [String] The session mode ("inline", "immersive-vr", "immersive-ar")
     # @return [Boolean]
     def session_supported?(mode)
-      promise = js_call(:isSessionSupported, mode)
-      result = js_await(promise)
-      !!result
+      js_await(js_call(:isSessionSupported, mode)) == true
     end
 
     # Request a new XR session
@@ -52,114 +45,49 @@ module WebXR
     # @param dom_overlay [Hash, nil] DOM overlay options, e.g. { root: element }
     # @param depth_sensing [Hash, nil] Depth sensing preferences
     # @param tracked_images [Array, nil] Image tracking initialization data
+    # @param options [Hash] Any other XRSessionInit members in snake_case, e.g. hand_tracking
     # @return [Session] The created XR session
     # @raise [NotSupportedError] If the session mode is not supported
     # @raise [NotAllowedError] If the user denies the session request
     def request_session(mode, required_features: [], optional_features: [],
                         dom_overlay: nil, depth_sensing: nil, tracked_images: nil, **options)
-      js_options = build_session_options(
-        required_features: required_features,
-        optional_features: optional_features,
-        dom_overlay: dom_overlay,
-        depth_sensing: depth_sensing,
-        tracked_images: tracked_images,
-        additional_options: options
+      init = session_init(
+        required_features:, optional_features:, dom_overlay:, depth_sensing:, tracked_images:, **options
       )
+      Session.new(js_await(js_call(:requestSession, mode, init)), mode: mode)
+    end
 
-      promise = js_call(:requestSession, mode, js_options)
-      js_session = js_await(promise)
-      Session.new(js_session)
-    rescue JS::Error => e
-      handle_js_error(e)
+    # Offer a session that the user can start from the browser's own UI.
+    # Waits until the user accepts the offer.
+    # @param mode [String] The session mode
+    # @param options [Hash] Same options as #request_session
+    # @return [Session] The created XR session
+    # @raise [NotSupportedError] If the browser does not support offering sessions
+    def offer_session(mode, **options)
+      raise NotSupportedError, "offerSession is not supported by this browser" unless js_prop(:offerSession)
+
+      Session.new(js_await(js_call(:offerSession, mode, session_init(**options))), mode: mode)
     end
 
     # Register a callback for device change events
     # @yield Called when XR devices are connected or disconnected
-    # @return [void]
+    # @return [Proc, nil] The callback, to be passed to #off_device_change
     def on_device_change(&block)
-      return unless block_given?
-
-      @device_change_callbacks << block
-      setup_device_change_listener if @device_change_callbacks.size == 1
-      block
+      add_listener("devicechange", block) { |event| event }
     end
 
     # Remove a callback registered with #on_device_change.
     # @param callback [Proc, nil] If nil, all devicechange callbacks are removed.
     # @return [void]
     def off_device_change(callback = nil)
-      if callback
-        @device_change_callbacks.delete(callback)
-      else
-        @device_change_callbacks.clear
-      end
-
-      teardown_device_change_listener if @device_change_callbacks.empty?
+      remove_listener("devicechange", callback)
     end
 
     private
 
-    def build_session_options(required_features:, optional_features:, dom_overlay:,
-                              depth_sensing:, tracked_images:, additional_options:)
-      js_options = JS.eval("({})")
-
-      unless required_features.empty?
-        js_required = to_js_array(required_features)
-        js_options[:requiredFeatures] = js_required
-      end
-
-      unless optional_features.empty?
-        js_optional = to_js_array(optional_features)
-        js_options[:optionalFeatures] = js_optional
-      end
-
-      js_options[:domOverlay] = to_js_value(dom_overlay) if dom_overlay
-      js_options[:depthSensing] = to_js_value(depth_sensing) if depth_sensing
-      js_options[:trackedImages] = to_js_value(tracked_images) if tracked_images
-      additional_options.each do |key, value|
-        js_options[camelize_option(key)] = to_js_value(value) unless value.nil?
-      end
-
-      js_options
-    end
-
-    def camelize_option(key)
-      key.to_s.gsub(/_([a-z])/) { Regexp.last_match(1).upcase }
-    end
-
-    def setup_device_change_listener
-      callback = ->(event) { dispatch_device_change(event) }
-      js_callback = JS.eval("(function(event) { return $callback.call(event); })")
-      js_call(:addEventListener, "devicechange", js_callback)
-      @device_change_js_callback = js_callback
-    end
-
-    def teardown_device_change_listener
-      return if @device_change_js_callback.nil?
-
-      js_call(:removeEventListener, "devicechange", @device_change_js_callback)
-      @device_change_js_callback = nil
-    end
-
-    def dispatch_device_change(event)
-      @device_change_callbacks.each { |cb| cb.call(event) }
-    end
-
-    def handle_js_error(error)
-      message = error.message.to_s
-
-      case message
-      when /NotSupportedError/
-        raise NotSupportedError, message
-      when /SecurityError/
-        raise SecurityError, message
-      when /NotAllowedError/
-        raise NotAllowedError, message
-      when /InvalidStateError/
-        raise InvalidStateError, message
-      else
-        raise Error, message
-      end
+    def session_init(required_features: [], optional_features: [], **options)
+      features = { required_features: required_features, optional_features: optional_features }
+      to_js_object(features.reject { |_, names| names.empty? }.merge(options))
     end
   end
 end

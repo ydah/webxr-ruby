@@ -51,11 +51,3 @@ RSpec.describe WebXR::Hand::JointSpace do
     end
   end
 end
-
-module MockHelpers
-  def mock_joint_space(name = "wrist")
-    JS::Object.new({
-      "jointName" => name
-    })
-  end
-end

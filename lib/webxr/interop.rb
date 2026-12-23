@@ -1,0 +1,129 @@
+# frozen_string_literal: true
+
+module WebXR
+  # Low-level helpers for crossing the Ruby/JavaScript boundary in ruby.wasm
+  # @api private
+  module Interop
+    # Copying a typed array element by element costs one Wasm/JS round trip per
+    # element, so the bytes are sent as a single base64 string instead.
+    # The chunk size keeps fromCharCode.apply below engines' argument limits.
+    ENCODER_SOURCE = <<~JS
+      return {
+        encode(array, type) {
+          const typed = array instanceof globalThis[type] ? array : globalThis[type].from(array);
+          const bytes = new Uint8Array(typed.buffer, typed.byteOffset, typed.byteLength);
+          let binary = "";
+          for (let i = 0; i < bytes.length; i += 8192) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+          }
+          return btoa(binary);
+        }
+      }
+    JS
+
+    UNPACK_FORMATS = { Float32Array: "e*", Uint32Array: "V*" }.freeze
+
+    @idle_fibers = []
+    @last_object_id = 0
+    @nested = false
+
+    class << self
+      # JS null and undefined are JS::Object instances whose #nil? is false.
+      # They do compare loosely equal to nil.
+      # @return [JS::Object, nil]
+      def presence(value)
+        value == nil ? nil : value
+      end
+
+      # @param array [JS::Object] Typed array or array-like of numbers
+      # @param type [Symbol] :Float32Array or :Uint32Array
+      # @return [Array<Numeric>]
+      def numbers(array, type)
+        @encoder ||= JS.eval(ENCODER_SOURCE)
+        @encoder.call(:encode, array, type.to_s).to_s.unpack1("m").unpack(UNPACK_FORMATS.fetch(type))
+      end
+
+      # Identity of a JS object, stable for as long as the object lives.
+      # @return [Integer]
+      def object_id_of(js_object)
+        @object_ids ||= JS.global[:WeakMap].new
+        id = presence(@object_ids.call(:get, js_object))
+        return id.to_i if id
+
+        @last_object_id += 1
+        @object_ids.call(:set, js_object, @last_object_id)
+        @last_object_id
+      end
+
+      # @param promise [JS::Object]
+      # @return [JS::Object] The resolved value
+      # @raise [Error] If called where waiting would abort the VM
+      def await(promise)
+        if @nested
+          raise Error, "cannot wait for a promise in a callback that was triggered synchronously by a Ruby call"
+        end
+
+        promise.await
+      end
+
+      # Convert a block to a JS function that is safe to call from the browser.
+      # Keep the returned object to unregister it: every conversion of a Proc
+      # creates a distinct JS function.
+      # @return [JS::Object]
+      def callback(&block)
+        proc do |*args|
+          run { block.call(*args) }
+          nil
+        end.to_js
+      end
+
+      # Run a block on behalf of a JS caller.
+      #
+      # An exception escaping into JS aborts the whole Ruby VM, so exceptions are
+      # reported to the browser console. The block runs in its own fiber so that it
+      # can await promises, except when Ruby called the JS that called us: switching
+      # fibers across that JS frame aborts the VM too.
+      # @return [void]
+      def run(&block)
+        return run_nested(&block) if nested?
+
+        main = Fiber.current
+        fiber = @idle_fibers.pop || Fiber.new do |job|
+          loop do
+            guard(&job)
+            @idle_fibers << Fiber.current
+            job = main.transfer
+          end
+        end
+        fiber.transfer(block)
+        nil
+      end
+
+      private
+
+      # Neither exceptions nor fiber switches can happen across the outer JS frame,
+      # so the flag needs no protection from concurrent callbacks.
+      def run_nested(&block)
+        outer = @nested
+        @nested = true
+        guard(&block)
+      ensure
+        @nested = outer
+      end
+
+      # A callback invoked by the browser has no Ruby frames below it. The frames
+      # above that are nested?, run and the callback's proc.
+      def nested?
+        !caller_locations(3, 1).to_a.empty?
+      end
+
+      def guard
+        yield
+        nil
+      rescue Exception => e
+        JS.global[:console].call(:error, e.full_message(highlight: false))
+        nil
+      end
+    end
+  end
+end

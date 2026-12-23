@@ -69,10 +69,7 @@ module MockHelpers
     JS::Object.new({
       "origin" => JS::Object.new({ "x" => 0.0, "y" => 0.0, "z" => 0.0, "w" => 1.0 }),
       "direction" => JS::Object.new({ "x" => 0.0, "y" => 0.0, "z" => -1.0, "w" => 0.0 }),
-      "matrix" => JS::Object.new({
-        "length" => 16,
-        "toArray" => -> { Array.new(16, 0.0).tap { |a| a[0] = a[5] = a[10] = a[15] = 1.0 } }
-      })
+      "matrix" => JS::Object.new(JS::MockXRRigidTransform::IDENTITY)
     })
   end
 end

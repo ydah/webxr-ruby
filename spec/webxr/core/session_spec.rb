@@ -4,7 +4,7 @@ require "spec_helper"
 
 RSpec.describe WebXR::Session do
   let(:js_session) { mock_session("immersive-vr") }
-  let(:session) { described_class.new(js_session) }
+  let(:session) { described_class.new(js_session, mode: "immersive-vr") }
 
   describe "#mode" do
     it "returns the session mode" do
@@ -142,6 +142,10 @@ RSpec.describe WebXR::Session do
   end
 
   describe "#on" do
+    it "rejects unknown events" do
+      expect { session.on(:selct) { } }.to raise_error(ArgumentError, /selct/)
+    end
+
     it "accepts event handlers" do
       callback = nil
       expect { callback = session.on(:select) { } }.not_to raise_error

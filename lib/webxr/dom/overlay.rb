@@ -10,8 +10,7 @@ module WebXR
       def on_before_xr_select(root, &block)
         return nil unless root && block_given?
 
-        callback = ->(event) { block.call(OverlayEvent.new(event)) }
-        js_callback = JS.eval("(function(event) { return $callback.call(event); })")
+        js_callback = Interop.callback { |event| block.call(OverlayEvent.new(event)) }
         root.call(:addEventListener, "beforexrselect", js_callback)
         js_callback
       end

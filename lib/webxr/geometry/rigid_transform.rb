@@ -12,48 +12,38 @@ module WebXR
       if js_transform
         super(js_transform)
       else
-        js_position = position ? create_dom_point(position) : nil
-        js_orientation = orientation ? create_dom_point(orientation) : nil
-        js_obj = JS.global[:XRRigidTransform].new(js_position, js_orientation)
-        super(js_obj)
+        super(js_new(:XRRigidTransform, to_js_object(position || {}), to_js_object(orientation || {})))
       end
     end
 
     # Get the position as a hash
-    # @return [Hash] Hash with :x, :y, :z, :w keys
+    # @return [Hash] Frozen hash with :x, :y, :z, :w keys
     def position
-      p = js_prop(:position)
-      {
-        x: p[:x].to_f,
-        y: p[:y].to_f,
-        z: p[:z].to_f,
-        w: p[:w].to_f
-      }
+      @position ||= js_point(:position).freeze
     end
 
     # Get the orientation quaternion as a hash
-    # @return [Hash] Hash with :x, :y, :z, :w keys
+    # @return [Hash] Frozen hash with :x, :y, :z, :w keys
     def orientation
-      o = js_prop(:orientation)
-      {
-        x: o[:x].to_f,
-        y: o[:y].to_f,
-        z: o[:z].to_f,
-        w: o[:w].to_f
-      }
+      @orientation ||= js_point(:orientation).freeze
     end
 
     # Get the 4x4 transformation matrix
-    # @return [Array<Float>] 16-element array in column-major order
+    # @return [Array<Float>] Frozen 16-element array in column-major order
     def matrix
-      js_matrix = js_prop(:matrix)
-      js_array_to_a(js_matrix).map(&:to_f)
+      @matrix ||= js_floats(:matrix).freeze
+    end
+
+    # Get the matrix without copying it to Ruby, e.g. to pass it to WebGL
+    # @return [JS::Object] Float32Array with 16 elements in column-major order
+    def js_matrix
+      js_prop(:matrix)
     end
 
     # Get the inverse transform
     # @return [RigidTransform]
     def inverse
-      RigidTransform.new(js_prop(:inverse))
+      @inverse ||= RigidTransform.new(js_prop(:inverse))
     end
 
     # Get the position as a 3-element array [x, y, z]
@@ -68,6 +58,56 @@ module WebXR
     def orientation_array
       o = orientation
       [o[:x], o[:y], o[:z], o[:w]]
+    end
+
+    # Combine two transforms. The result applies the other transform first.
+    # @param other [RigidTransform]
+    # @return [RigidTransform]
+    def *(other)
+      RigidTransform.new(
+        position: transform_point(other.position),
+        orientation: multiply_quaternions(orientation, other.orientation)
+      )
+    end
+
+    # Transform a point, applying both rotation and translation
+    # @param point [Hash] Hash with :x, :y, :z keys
+    # @return [Hash] Hash with :x, :y, :z keys
+    def transform_point(point)
+      rotated = transform_direction(point)
+      { x: rotated[:x] + position[:x], y: rotated[:y] + position[:y], z: rotated[:z] + position[:z] }
+    end
+
+    # Transform a direction, applying only rotation
+    # @param direction [Hash] Hash with :x, :y, :z keys
+    # @return [Hash] Hash with :x, :y, :z keys
+    def transform_direction(direction)
+      x, y, z = direction.values_at(:x, :y, :z)
+      m = matrix
+      {
+        x: m[0] * x + m[4] * y + m[8] * z,
+        y: m[1] * x + m[5] * y + m[9] * z,
+        z: m[2] * x + m[6] * y + m[10] * z
+      }
+    end
+
+    # Get the direction this transform faces, which is -Z in WebXR
+    # @return [Hash] Unit vector with :x, :y, :z keys
+    def forward
+      transform_direction(x: 0.0, y: 0.0, z: -1.0)
+    end
+
+    private
+
+    def multiply_quaternions(a, b)
+      ax, ay, az, aw = a.values_at(:x, :y, :z, :w)
+      bx, by, bz, bw = b.values_at(:x, :y, :z, :w)
+      {
+        x: aw * bx + ax * bw + ay * bz - az * by,
+        y: aw * by - ax * bz + ay * bw + az * bx,
+        z: aw * bz + ax * by - ay * bx + az * bw,
+        w: aw * bw - ax * bx - ay * by - az * bz
+      }
     end
   end
 end

@@ -34,7 +34,7 @@ module WebXR
     # @param sound [JS::Object]
     # @return [Boolean]
     def play_pcm(sound)
-      !!js_await(js_call(:playPCM, sound))
+      js_await(js_call(:playPCM, sound)) == true
     end
   end
 end

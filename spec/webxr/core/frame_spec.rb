@@ -32,7 +32,7 @@ RSpec.describe WebXR::Frame do
     it "wraps light estimates" do
       estimate = frame.light_estimate(WebXR::Lighting::Probe.new(mock_light_probe))
       expect(estimate).to be_a(WebXR::Lighting::Estimate)
-      expect(estimate.spherical_harmonics_coefficients).to eq([0.1, 0.2])
+      expect(estimate.spherical_harmonics_coefficients).to eq([0.25, 0.5])
     end
   end
 

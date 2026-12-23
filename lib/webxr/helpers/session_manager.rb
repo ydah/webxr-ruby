@@ -31,48 +31,55 @@ module WebXR
         @xr_system.session_supported?(mode)
       end
 
-      # Start an XR session
+      # Start an XR session.
+      #
+      # With a block, yields once the session is ready and then waits until the
+      # session ends. If the block raises, the session is ended.
       # @param mode [String] The session mode ("inline", "immersive-vr", "immersive-ar")
-      # @param reference_space_type [String] The reference space type
+      # @param reference_space_type [String] The reference space type, which is also
+      #   added to the required features when it needs to be requested
       # @param required_features [Array<String>] Required features
-      # @param optional_features [Array<String>] Optional features
-      # @yield [Session, ReferenceSpace] Optional block for auto-cleanup
+      # @param options [Hash] Any other option of System#request_session
+      # @yield [Session, ReferenceSpace] Sets up the session, e.g. starts the render loop
       # @return [Session]
       def start_session(mode, reference_space_type: ReferenceSpaceType::LOCAL_FLOOR,
-                        required_features: [], optional_features: [])
+                        required_features: [], **options)
         raise NotSupportedError, "WebXR not available" unless available?
 
-        @session = @xr_system.request_session(
-          mode,
-          required_features: required_features,
-          optional_features: optional_features
+        session = @xr_system.request_session(
+          mode, required_features: required_features | features_for(reference_space_type), **options
         )
+        @session = session
+        session.on(:end) { clear_session(session) }
 
-        @reference_space = @session.request_reference_space(reference_space_type)
+        begin
+          @reference_space = session.request_reference_space(reference_space_type)
+          return session unless block_given?
 
-        if block_given?
-          begin
-            yield @session, @reference_space
-          ensure
-            end_session
-          end
+          yield session, @reference_space
+        rescue Exception
+          end_session
+          raise
         end
 
-        @session
+        session.wait_until_end
+        session
       end
 
       # End the current session
       # @return [void]
       def end_session
-        @session&.end_session
-        @session = nil
-        @reference_space = nil
+        session = @session
+        return unless session
+
+        session.end_session
+        clear_session(session)
       end
 
       # Check if a session is currently active
       # @return [Boolean]
       def active?
-        @session && !@session.ended?
+        !@session.nil? && !@session.ended?
       end
 
       # Start an immersive VR session
@@ -87,18 +94,30 @@ module WebXR
       # @param options [Hash] Session options
       # @yield [Session, ReferenceSpace] Optional block
       # @return [Session]
-      def start_ar(**options, &block)
-        options[:reference_space_type] ||= ReferenceSpaceType::LOCAL
-        start_session(SessionMode::IMMERSIVE_AR, **options, &block)
+      def start_ar(reference_space_type: ReferenceSpaceType::LOCAL, **options, &block)
+        start_session(SessionMode::IMMERSIVE_AR, reference_space_type: reference_space_type, **options, &block)
       end
 
       # Start an inline session
       # @param options [Hash] Session options
       # @yield [Session, ReferenceSpace] Optional block
       # @return [Session]
-      def start_inline(**options, &block)
-        options[:reference_space_type] ||= ReferenceSpaceType::VIEWER
-        start_session(SessionMode::INLINE, **options, &block)
+      def start_inline(reference_space_type: ReferenceSpaceType::VIEWER, **options, &block)
+        start_session(SessionMode::INLINE, reference_space_type: reference_space_type, **options, &block)
+      end
+
+      private
+
+      # "viewer" is always available, and requesting it is redundant
+      def features_for(reference_space_type)
+        reference_space_type == ReferenceSpaceType::VIEWER ? [] : [reference_space_type]
+      end
+
+      def clear_session(session)
+        return unless @session.equal?(session)
+
+        @session = nil
+        @reference_space = nil
       end
     end
   end

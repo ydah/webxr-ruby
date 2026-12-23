@@ -6,8 +6,7 @@ module WebXR
     # @param session [Session]
     # @param device [JS::Object] GPUDevice
     def initialize(session, device)
-      js_binding = JS.global[:XRGPUBinding].new(session.js, device)
-      super(js_binding)
+      super(js_new(:XRGPUBinding, session, device))
       @device = device
     end
 
@@ -23,27 +22,27 @@ module WebXR
 
     # @return [ProjectionLayer]
     def create_projection_layer(**options)
-      ProjectionLayer.new(js_call(:createProjectionLayer, to_layer_options(options)))
+      ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)))
     end
 
     # @return [QuadLayer]
     def create_quad_layer(**options)
-      QuadLayer.new(js_call(:createQuadLayer, to_layer_options(options)))
+      QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)))
     end
 
     # @return [CylinderLayer]
     def create_cylinder_layer(**options)
-      CylinderLayer.new(js_call(:createCylinderLayer, to_layer_options(options)))
+      CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)))
     end
 
     # @return [EquirectLayer]
     def create_equirect_layer(**options)
-      EquirectLayer.new(js_call(:createEquirectLayer, to_layer_options(options)))
+      EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)))
     end
 
     # @return [CubeLayer]
     def create_cube_layer(**options)
-      CubeLayer.new(js_call(:createCubeLayer, to_layer_options(options)))
+      CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)))
     end
 
     # @return [GPUSubImage]
@@ -56,24 +55,18 @@ module WebXR
       GPUSubImage.new(js_call(:getViewSubImage, layer.js, view.js))
     end
 
+    # Get depth information for a view
+    # @param view [View] The XR view
+    # @return [Depth::GPUInformation, nil]
+    def depth_information(view)
+      Depth::Information.wrap(js_call(:getDepthInformation, view))
+    end
+
     # @return [String, nil]
     def preferred_color_format
       js_call(:getPreferredColorFormat)&.to_s
     end
     alias get_preferred_color_format preferred_color_format
 
-    private
-
-    def to_layer_options(options)
-      js_options = JS.eval("({})")
-      options.each do |key, value|
-        js_options[camelize_option(key)] = to_js_value(value) unless value.nil?
-      end
-      js_options
-    end
-
-    def camelize_option(key)
-      key.to_s.gsub(/_([a-z])/) { Regexp.last_match(1).upcase }
-    end
   end
 end

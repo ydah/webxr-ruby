@@ -4,7 +4,10 @@ module WebXR
   # XRSession - Represents an XR session
   # Manages the rendering loop and input sources
   class Session < JSWrapper
-    # @return [String] The session mode ("inline", "immersive-vr", "immersive-ar")
+    include EventTarget
+
+    # @return [String, nil] The session mode ("inline", "immersive-vr", "immersive-ar"),
+    #   or nil if the session was not created by System
     attr_reader :mode
 
     # Session event types
@@ -17,19 +20,21 @@ module WebXR
       squeezestart
       squeezeend
       inputsourceschange
+      trackedsourceschange
       visibilitychange
       frameratechange
       visibilitymaskchange
     ].freeze
 
     # @param js_session [JS::Object] The XRSession JavaScript object
-    def initialize(js_session)
+    # @param mode [String, nil] The session mode, which XRSession itself does not expose
+    def initialize(js_session, mode: nil)
       super(js_session)
-      @mode = js_string(:mode)
-      @render_state = nil
-      @callbacks = EVENTS.each_with_object({}) { |event, h| h[event] = [] }
-      @js_event_callbacks = {}
+      @mode = mode
+      @ended = false
       @animation_frame_id = nil
+      # Registered outside of #on so that #off(:end) does not remove it
+      js_call(:addEventListener, "end", Interop.callback { @ended = true })
     end
 
     # Get the current visibility state
@@ -47,16 +52,13 @@ module WebXR
     # Get the supported frame rates
     # @return [Array<Float>, nil]
     def supported_frame_rates
-      js_array = js_prop(:supportedFrameRates)
-      return nil if js_array.nil?
-
-      js_array_to_a(js_array).map(&:to_f)
+      js_prop(:supportedFrameRates) && js_floats(:supportedFrameRates)
     end
 
     # Get the current render state
     # @return [RenderState]
     def render_state
-      @render_state ||= RenderState.new(js_prop(:renderState))
+      RenderState.new(js_prop(:renderState))
     end
 
     # Get the current input sources
@@ -101,7 +103,7 @@ module WebXR
     # Check if the session has ended
     # @return [Boolean]
     def ended?
-      js_bool(:ended)
+      @ended
     end
 
     # Check whether passthrough camera content is fully obscured.
@@ -140,8 +142,7 @@ module WebXR
     # Check whether depth sensing is active.
     # @return [Boolean, nil]
     def depth_active?
-      value = js_prop(:depthActive)
-      value.nil? ? nil : !!value
+      js_prop(:depthActive) && js_bool(:depthActive)
     end
 
     # Pause depth sensing if the user agent supports it.
@@ -168,40 +169,33 @@ module WebXR
       js_int(:maxRenderLayers)
     end
 
-    # Update the render state
+    # Update the render state. The new values take effect from the next frame.
     # @param depth_near [Float, nil] Near depth plane
     # @param depth_far [Float, nil] Far depth plane
     # @param inline_vertical_field_of_view [Float, nil] Field of view for inline sessions
+    # @param passthrough_fully_obscured [Boolean, nil] Hint that passthrough is not visible
     # @param base_layer [WebGLLayer, nil] The base WebGL layer
+    # @param layers [Array<Layer>, nil] Layers for multi-layer rendering
     # @return [void]
     def update_render_state(depth_near: nil, depth_far: nil, inline_vertical_field_of_view: nil,
-                            base_layer: nil, layers: nil)
-      js_options = JS.eval("({})")
-
-      js_options[:depthNear] = depth_near unless depth_near.nil?
-      js_options[:depthFar] = depth_far unless depth_far.nil?
-      js_options[:inlineVerticalFieldOfView] = inline_vertical_field_of_view unless inline_vertical_field_of_view.nil?
-      js_options[:baseLayer] = base_layer.js if base_layer
-      js_options[:layers] = to_js_array(layers) if layers
-
-      js_call(:updateRenderState, js_options)
-      @render_state = nil # Clear cache
+                            passthrough_fully_obscured: nil, base_layer: nil, layers: nil)
+      js_call(:updateRenderState, to_js_object(
+        depth_near:, depth_far:, inline_vertical_field_of_view:, passthrough_fully_obscured:, base_layer:, layers:
+      ))
     end
 
     # Update the target frame rate
     # @param rate [Float] The target frame rate in Hz
     # @return [void]
     def update_target_frame_rate(rate)
-      promise = js_call(:updateTargetFrameRate, rate)
-      js_await(promise)
+      js_await(js_call(:updateTargetFrameRate, rate))
     end
 
     # Request a reference space
     # @param type [String] The reference space type
     # @return [ReferenceSpace, BoundedReferenceSpace]
     def request_reference_space(type)
-      promise = js_call(:requestReferenceSpace, type)
-      js_space = js_await(promise)
+      js_space = js_await(js_call(:requestReferenceSpace, type))
 
       case type
       when ReferenceSpaceType::BOUNDED_FLOOR
@@ -288,43 +282,69 @@ module WebXR
       js_await(js_call(:initiateRoomCapture))
     end
 
-    # Request an animation frame
+    # Request a single animation frame
     # @yield [Float, Frame] The callback receives time and frame
-    # @return [Integer] The animation frame handle
+    # @return [Integer, nil] The animation frame handle
     def request_animation_frame(&block)
-      return nil unless block_given?
+      return nil unless block
 
-      js_callback = create_animation_frame_callback(block)
-      @animation_frame_id = js_call(:requestAnimationFrame, js_callback)
-      @animation_frame_id.to_i
+      @animation_frame_id = js_call(:requestAnimationFrame, frame_callback(&block)).to_i
+    end
+
+    # Run a block on every animation frame until the session ends or the returned
+    # loop is stopped. Several loops can run at the same time.
+    # An exception raised by the block is logged and does not stop the loop.
+    # @yield [Float, Frame] The callback receives time and frame
+    # @return [AnimationLoop, nil]
+    def each_frame(&block)
+      return nil unless block
+
+      animation_loop = AnimationLoop.new(self)
+      js_callback = frame_callback do |time, frame|
+        next unless animation_loop.running?
+
+        js_call(:requestAnimationFrame, js_callback)
+        block.call(time, frame)
+      end
+      js_call(:requestAnimationFrame, js_callback)
+      animation_loop
     end
 
     # Cancel a pending animation frame
-    # @param handle [Integer, nil] The animation frame handle (uses last handle if nil)
+    # @param handle [Integer, nil] The handle returned by #request_animation_frame (uses last handle if nil)
     # @return [void]
     def cancel_animation_frame(handle = nil)
       handle ||= @animation_frame_id
       js_call(:cancelAnimationFrame, handle) if handle
     end
 
-    # End the XR session
+    # End the XR session. Does nothing if it has already ended.
     # @return [void]
     def end_session
-      promise = js_call(:end)
-      js_await(promise)
+      return if ended?
+
+      js_await(js_call(:end))
+      @ended = true
+      nil
     end
 
-    # Register an event handler
-    # @param event [Symbol, String] The event type
-    # @yield [Event] The event callback
+    # Wait until the session ends, whether by #end_session or by the user
     # @return [void]
-    def on(event, &block)
-      event_sym = event.to_sym
-      return unless @callbacks.key?(event_sym) && block_given?
+    def wait_until_end
+      return if ended?
 
-      @callbacks[event_sym] << block
-      setup_event_listener(event_sym) if @callbacks[event_sym].size == 1
-      block
+      js_await(js_new(:Promise, ->(resolve, _reject) { on(:end) { resolve.apply } }))
+      nil
+    end
+
+    # Register an event handler. Handlers may wait for promises,
+    # e.g. create anchors or request reference spaces.
+    # @param event [Symbol, String] The event type, one of EVENTS
+    # @yield [SessionEvent] The event callback
+    # @return [Proc, nil] The callback, to be passed to #off
+    # @raise [ArgumentError] If the event type is unknown
+    def on(event, &block)
+      add_listener(event_name(event), block) { |js_event| wrap_event(event.to_sym, js_event) }
     end
 
     # Remove an event handler registered with #on.
@@ -332,59 +352,36 @@ module WebXR
     # @param callback [Proc, nil] If nil, all handlers for the event are removed.
     # @return [void]
     def off(event, callback = nil)
-      event_sym = event.to_sym
-      return unless @callbacks.key?(event_sym)
-
-      if callback
-        @callbacks[event_sym].delete(callback)
-      else
-        @callbacks[event_sym].clear
-      end
-
-      teardown_event_listener(event_sym) if @callbacks[event_sym].empty?
+      remove_listener(event_name(event), callback)
     end
 
     private
 
-    def create_animation_frame_callback(block)
-      # Create a JS function that will invoke the Ruby block
-      JS.eval("(function(time, frame) {
-        return $callback.call(time, frame);
-      })")
+    def event_name(event)
+      raise ArgumentError, "unknown session event: #{event.inspect}" unless EVENTS.include?(event.to_sym)
+
+      event.to_s
     end
 
-    def setup_event_listener(event_sym)
-      js_event = event_sym.to_s
-
-      callback = ->(js_event_obj) { dispatch_event(event_sym, js_event_obj) }
-      js_callback = JS.eval("(function(event) { return $callback.call(event); })")
-
-      js_call(:addEventListener, js_event, js_callback)
-      @js_event_callbacks[event_sym] = js_callback
+    def frame_callback(&block)
+      proc do |time, js_frame|
+        frame = Frame.new(js_frame, self)
+        Interop.run { block.call(time.to_f, frame) }
+        frame.mark_inactive!
+        nil
+      end.to_js
     end
 
-    def teardown_event_listener(event_sym)
-      js_callback = @js_event_callbacks.delete(event_sym)
-      return if js_callback.nil?
-
-      js_call(:removeEventListener, event_sym.to_s, js_callback)
-    end
-
-    def dispatch_event(event_sym, js_event_obj)
-      event = wrap_event(event_sym, js_event_obj)
-      @callbacks[event_sym].each { |cb| cb.call(event) }
-    end
-
-    def wrap_event(event_sym, js_event_obj)
-      case event_sym
+    def wrap_event(event, js_event)
+      case event
       when :select, :selectstart, :selectend, :squeeze, :squeezestart, :squeezeend
-        InputSourceEvent.new(js_event_obj)
-      when :inputsourceschange
-        InputSourcesChangeEvent.new(js_event_obj)
+        InputSourceEvent.new(js_event, self)
+      when :inputsourceschange, :trackedsourceschange
+        InputSourcesChangeEvent.new(js_event, self)
       when :visibilitymaskchange
-        VisibilityMaskChangeEvent.new(js_event_obj)
+        VisibilityMaskChangeEvent.new(js_event, self)
       else
-        SessionEvent.new(js_event_obj)
+        SessionEvent.new(js_event, self)
       end
     end
   end
