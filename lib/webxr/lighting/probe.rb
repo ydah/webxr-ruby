@@ -6,6 +6,13 @@ module WebXR
     class Probe < JSWrapper
       include EventTarget
 
+      # @param js_probe [JS::Object] The XRLightProbe JavaScript object
+      # @param session [Session, nil] The session, whose end removes the reflectionchange callbacks
+      def initialize(js_probe, session = nil)
+        super(js_probe)
+        @session = session
+      end
+
       # @return [String, nil]
       def reflection_format
         js_string(:reflectionFormat)
@@ -23,6 +30,7 @@ module WebXR
       # @yield [SessionEvent]
       # @return [Proc, nil]
       def on_reflection_change(&block)
+        remove_listeners_with(@session)
         add_listener("reflectionchange", block) { |js_event| SessionEvent.new(js_event) }
       end
 

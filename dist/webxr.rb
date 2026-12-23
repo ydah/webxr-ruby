@@ -609,6 +609,10 @@ module WebXR
       end
       nil
     end
+    def remove_listeners_with(session)
+      @remove_listeners ||= proc { remove_all_listeners }
+      session&.on(:end, &@remove_listeners)
+    end
     def remove_all_listeners
       @listeners&.each_key { |event| remove_listener(event) }
     end
@@ -936,7 +940,7 @@ module WebXR
       options = {}
       options[:reflectionFormat] = reflection_format if reflection_format
       js_probe = js_await(js_call(:requestLightProbe, to_js_object(options)))
-      Lighting::Probe.new(js_probe)
+      Lighting::Probe.new(js_probe, self)
     end
     def image_trackability
       js_values = js_await(js_call(:getImageTrackability))
@@ -1237,8 +1241,7 @@ module WebXR
       self.class.new(js_call(:getOffsetReferenceSpace, origin_offset), @session)
     end
     def on_reset(&block)
-      @remove_handlers ||= proc { off_reset }
-      @session&.on(:end, &@remove_handlers)
+      remove_listeners_with(@session)
       add_listener("reset", block) { |js_event| ReferenceSpaceEvent.new(js_event) }
     end
     def off_reset(callback = nil)
@@ -2919,6 +2922,10 @@ module WebXR
   module Lighting
     class Probe < JSWrapper
       include EventTarget
+      def initialize(js_probe, session = nil)
+        super(js_probe)
+        @session = session
+      end
       def reflection_format
         js_string(:reflectionFormat)
       end
@@ -2928,6 +2935,7 @@ module WebXR
         Space.new(js_space)
       end
       def on_reflection_change(&block)
+        remove_listeners_with(@session)
         add_listener("reflectionchange", block) { |js_event| SessionEvent.new(js_event) }
       end
       def off_reflection_change(callback = nil)

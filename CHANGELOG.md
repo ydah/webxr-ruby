@@ -17,7 +17,8 @@
   crashed the Ruby VM after several minutes.
 - `Session#request_animation_frame` no longer leaks the block and what it refers to.
 - Ended sessions no longer stay in memory together with everything their callbacks refer to.
-- `ReferenceSpace#on_reset` handlers are released when the session ends, and redraw handlers when the layer is destroyed.
+- `ReferenceSpace#on_reset` and `Lighting::Probe#on_reflection_change` handlers are released when the session ends,
+  and redraw handlers when the layer is destroyed.
 - Raise browser errors as the matching `WebXR::Error` subclass from every method, including attribute readers
   and writers, e.g. when reading `Anchor#anchor_space` after `#delete`.
 - Raise `NotSupportedError` naming the missing method or class when the browser lacks a feature, instead of an

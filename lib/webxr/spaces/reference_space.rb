@@ -31,8 +31,7 @@ module WebXR
     # @yield [ReferenceSpaceEvent] Called when the space is reset
     # @return [Proc, nil] The callback, to be passed to #off_reset
     def on_reset(&block)
-      @remove_handlers ||= proc { off_reset }
-      @session&.on(:end, &@remove_handlers)
+      remove_listeners_with(@session)
       add_listener("reset", block) { |js_event| ReferenceSpaceEvent.new(js_event) }
     end
 

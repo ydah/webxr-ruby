@@ -36,6 +36,13 @@ module WebXR
       nil
     end
 
+    # @param session [Session, nil] The listeners are removed when it ends
+    # @return [void]
+    def remove_listeners_with(session)
+      @remove_listeners ||= proc { remove_all_listeners }
+      session&.on(:end, &@remove_listeners)
+    end
+
     # @return [void]
     def remove_all_listeners
       @listeners&.each_key { |event| remove_listener(event) }

@@ -279,7 +279,7 @@ test("ended sessions release their callbacks") do
   raise "#{alive} of 10 sessions are still alive" if alive > 3
 end
 
-test("spaces and layers release their handlers") do
+test("spaces, light probes and layers release their handlers") do
   marker = Class.new
   calls = 0
   fire = lambda do |target, event|
@@ -294,11 +294,14 @@ test("spaces and layers release their handlers") do
                  .create_quad_layer(space:, view_pixel_width: 1, view_pixel_height: 1)
     before = calls
     [space, offset].each { |target| target.on_reset { used_by_app && calls += 1 } }
+    probe = session.request_light_probe
+    probe.on_reflection_change { used_by_app && calls += 1 }
     layer.on_redraw { used_by_app && calls += 1 }
     layer.on_redraw = proc { used_by_app }
     [space, offset].each { |target| fire.call(target, "reset") }
     fire.call(layer, "redraw")
-    wait_until { calls == before + 3 }
+    fire.call(probe, "reflectionchange")
+    wait_until { calls == before + 4 }
     layer.destroy
     session.end_session
   end

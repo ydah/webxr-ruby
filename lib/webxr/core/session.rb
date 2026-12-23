@@ -269,7 +269,7 @@ module WebXR
       options[:reflectionFormat] = reflection_format if reflection_format
 
       js_probe = js_await(js_call(:requestLightProbe, to_js_object(options)))
-      Lighting::Probe.new(js_probe)
+      Lighting::Probe.new(js_probe, self)
     end
 
     # Get image trackability for the session's tracked images.
