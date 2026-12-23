@@ -28,5 +28,13 @@ module WebXR
     def create_equirect_layer(media, **options)
       EquirectLayer.new(js_call(:createEquirectLayer, media, to_js_object(options)))
     end
+
+    # Create a media-backed fisheye layer.
+    # @param media [JS::Object] HTML video element
+    # @param lens [Hash] Lens parameters, e.g. { model: "equidistant", field_of_view: Math::PI }
+    # @return [FisheyeLayer]
+    def create_fisheye_layer(media, lens:, **options)
+      FisheyeLayer.new(js_call(:createFisheyeLayer, media, to_js_object(lens:, **options)))
+    end
   end
 end

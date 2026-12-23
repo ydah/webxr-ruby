@@ -276,6 +276,24 @@ module WebXR
     end
     alias get_image_trackability image_trackability
 
+    # Check whether marker tracking is running.
+    # @return [Boolean]
+    def marker_tracking_active?
+      js_bool(:markerTrackingActive)
+    end
+
+    # Pause marker tracking.
+    # @return [void]
+    def pause_marker_tracking
+      js_call(:pauseMarkerTracking)
+    end
+
+    # Resume marker tracking.
+    # @return [void]
+    def resume_marker_tracking
+      js_call(:resumeMarkerTracking)
+    end
+
     # Request room capture for plane detection when supported.
     # @return [void]
     def initiate_room_capture

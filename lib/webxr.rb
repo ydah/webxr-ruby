@@ -51,6 +51,7 @@ require_relative "webxr/layers/quad_layer"
 require_relative "webxr/layers/cylinder_layer"
 require_relative "webxr/layers/equirect_layer"
 require_relative "webxr/layers/cube_layer"
+require_relative "webxr/layers/fisheye_layer"
 require_relative "webxr/layers/webgl_layer"
 require_relative "webxr/layers/sub_image"
 require_relative "webxr/layers/webgl_binding"
@@ -83,8 +84,10 @@ require_relative "webxr/ar/anchor"
 require_relative "webxr/ar/hit_test_source"
 require_relative "webxr/ar/hit_test_result"
 
-# Image Tracking, Plane Detection, and Real World Geometry
+# Image and Marker Tracking, Plane Detection, and Real World Geometry
 require_relative "webxr/image_tracking/result"
+require_relative "webxr/marker_tracking/marker"
+require_relative "webxr/marker_tracking/result"
 require_relative "webxr/plane_detection/plane"
 require_relative "webxr/plane_detection/plane_set"
 require_relative "webxr/real_world/mesh"
@@ -117,6 +120,14 @@ module WebXR
     # @return [System, nil]
     def system
       System.instance
+    end
+
+    # Convert a block to a JS function for browser APIs such as addEventListener.
+    # Unlike a plain block, it can wait for promises, e.g. to request a session, and
+    # exceptions are logged to the browser console instead of aborting the Ruby VM.
+    # @return [JS::Object] Keep it to unregister the function later
+    def callback(&block)
+      Interop.callback(&block)
     end
   end
 end

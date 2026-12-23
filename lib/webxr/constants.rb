@@ -68,6 +68,14 @@ module WebXR
     STEREO_TOP_BOTTOM = "stereo-top-bottom"
   end
 
+  # Lens models of fisheye layers
+  module FisheyeModel
+    EQUIDISTANT = "equidistant"
+    EQUISOLID = "equisolid"
+    POLYNOMIAL = "polynomial"
+    OMNIDIRECTIONAL = "omnidirectional"
+  end
+
   # XR layer texture types
   module TextureType
     TEXTURE = "texture"

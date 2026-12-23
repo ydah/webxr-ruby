@@ -171,6 +171,13 @@ module WebXR
     end
     alias get_image_tracking_results image_tracking_results
 
+    # Get marker tracking results for this frame.
+    # @return [Array<MarkerTracking::Result>]
+    def marker_tracking_results
+      js_array_to_a(js_call(:getMarkerTrackingResults)).map { |result| MarkerTracking::Result.new(result) }
+    end
+    alias get_marker_tracking_results marker_tracking_results
+
     # Get detected planes for this frame.
     # @return [PlaneDetection::PlaneSet]
     def detected_planes

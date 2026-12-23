@@ -31,6 +31,8 @@ module WebXR
         EquirectLayer.new(js_layer)
       when "XRCubeLayer"
         CubeLayer.new(js_layer)
+      when "XRFisheyeLayer"
+        FisheyeLayer.new(js_layer)
       when "XRCompositionLayer"
         CompositionLayer.new(js_layer)
       else

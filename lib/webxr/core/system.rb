@@ -69,6 +69,15 @@ module WebXR
       Session.new(js_await(js_call(:offerSession, mode, session_init(**options))), mode: mode)
     end
 
+    # Make a WebGL context usable for XR rendering. Not needed for contexts that
+    # were created with the xrCompatible attribute.
+    # @param context [JS::Object] The WebGL rendering context
+    # @return [void]
+    # @raise [InvalidStateError] If the context cannot be made compatible
+    def make_xr_compatible(context)
+      js_await(context.call(:makeXRCompatible))
+    end
+
     # Register a callback for device change events
     # @yield Called when XR devices are connected or disconnected
     # @return [Proc, nil] The callback, to be passed to #off_device_change

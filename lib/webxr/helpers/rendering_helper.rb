@@ -24,10 +24,11 @@ module WebXR
         @loop = nil
       end
 
-      # Setup the WebGL layer
+      # Setup the WebGL layer. This waits until the context is XR compatible.
       # @param options [Hash] Layer options
       # @return [WebGLLayer]
       def setup_layer(**options)
+        WebXR.system.make_xr_compatible(@gl)
         @layer = WebGLLayer.new(@session, @gl, **options)
         @session.update_render_state(base_layer: @layer)
         @layer

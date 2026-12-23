@@ -4,6 +4,10 @@ module WebXR
   # XRRigidTransform - Represents a position and orientation in 3D space
   # Immutable transform consisting of a position and quaternion orientation
   class RigidTransform < JSWrapper
+    # Browsers fill in missing coordinates, but the Immersive Web Emulator turns them into NaN
+    ORIGIN = { x: 0, y: 0, z: 0, w: 1 }.freeze
+    private_constant :ORIGIN
+
     # Create a new rigid transform
     # @param js_transform [JS::Object, nil] Existing JS transform to wrap
     # @param position [Hash, nil] Position hash with :x, :y, :z, :w keys
@@ -12,7 +16,8 @@ module WebXR
       if js_transform
         super(js_transform)
       else
-        super(js_new(:XRRigidTransform, to_js_object(position || {}), to_js_object(orientation || {})))
+        js_points = [position, orientation].map { |point| to_js_object(ORIGIN.merge(point || {})) }
+        super(js_new(:XRRigidTransform, *js_points))
       end
     end
 
