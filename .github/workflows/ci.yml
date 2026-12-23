@@ -29,6 +29,8 @@ jobs:
           bundler-cache: true
       - name: Run tests
         run: bundle exec rake spec
+      - name: Check that dist is up to date
+        run: bundle exec rake bundle && git diff --exit-code dist
 
   wasm:
     runs-on: ubuntu-latest
