@@ -25,6 +25,7 @@
 - `Session#each_frame`, `Session#wait_until_end` and the `trackedsourceschange` event.
 - `System#offer_session`.
 - `Frame#hand_joints`, `Hand::JointData` and `InputHelper#pinching?`.
+- `Frame#body_joints`, which reads all joints of a tracked body at once.
 - `RigidTransform#*`, `#transform_point`, `#transform_direction` and `#forward`, `AR::Ray#point_at`,
   and `Pose#position`, `#orientation` and `#matrix`.
 - `js_matrix`, `js_projection_matrix` and `js_view_matrix` for passing matrices to WebGL without copying.
@@ -46,6 +47,7 @@
 - `#depth_in_meters` is only defined on `Depth::CPUInformation`, as in the specification.
 - Matrices, positions and orientations are cached and frozen.
 - Typed arrays are copied to Ruby in bulk.
+- `RigidTransform.new` and `RigidTransform#*` make fewer JS calls.
 
 ## 0.1.0 - 2026-01-03
 

@@ -223,6 +223,13 @@ test("transform multiplication matches applying the transforms in turn") do
   assert_equal [0.0, 0.0, 0.0], identity.position_array.map { |value| value.round(6).abs }
 end
 
+test("RigidTransform.new fills in coordinates and reports invalid ones") do
+  assert_equal [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0]], WebXR::RigidTransform.new.then { |t| [t.position_array, t.orientation_array] }
+  assert_equal [0.0, 2.5, 0.0], WebXR::RigidTransform.new(position: { y: 2.5, z: nil }).position_array
+  assert_equal [0.0, 1.0, 0.0, 0.0], WebXR::RigidTransform.new(orientation: { y: 2, w: 0 }).orientation_array
+  assert_raises(WebXR::Error) { WebXR::RigidTransform.new(position: { x: 1, w: 2 }) }
+end
+
 test("end_session updates ended? and is idempotent") do
   session = new_session
   ended = []
@@ -401,6 +408,20 @@ test("body and expression tracking, image tracking") do
   image = frame.image_tracking_results.first
   assert_equal [0, "tracked", 0.25], [image.index, image.tracking_state, image.measured_width_in_meters]
   assert_equal WebXR::Space, image.image_space.class
+end
+
+test("body joints") do
+  session = new_session
+  space = session.request_reference_space("local")
+  joints, pose = with_frame(session) { |frame| [frame.body_joints(space), frame.pose(frame.body["head"], space)] }
+  assert_equal %w[hips head], joints.keys
+  assert_equal pose.matrix, joints["head"].matrix
+  assert_equal 1.0, joints["head"].distance_to(joints["hips"])
+
+  session.js[:body].call(:get, "hips")[:transform] = JS::Null
+  assert_equal nil, with_frame(session) { |frame| frame.body_joints(space) }
+  session.js[:body] = JS::Null
+  assert_equal nil, with_frame(session) { |frame| frame.body_joints(space) }
 end
 
 test("visibility masks, cameras and bounds") do

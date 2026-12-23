@@ -4,10 +4,10 @@ module WebXR
   # Low-level helpers for crossing the Ruby/JavaScript boundary in ruby.wasm
   # @api private
   module Interop
-    # Copying a typed array element by element costs one Wasm/JS round trip per
-    # element, so the bytes are sent as a single base64 string instead.
+    # Every property read or write costs a Wasm/JS round trip, so these functions move
+    # many numbers in one. #encode sends the bytes of an array as a base64 string.
     # The chunk size keeps fromCharCode.apply below engines' argument limits.
-    ENCODER_SOURCE = <<~JS
+    HELPERS_SOURCE = <<~JS
       return {
         encode(array, type) {
           const typed = array instanceof globalThis[type] ? array : globalThis[type].from(array);
@@ -17,6 +17,9 @@ module WebXR
             binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
           }
           return btoa(binary);
+        },
+        transform(px, py, pz, pw, ox, oy, oz, ow) {
+          return new XRRigidTransform({ x: px, y: py, z: pz, w: pw }, { x: ox, y: oy, z: oz, w: ow });
         }
       }
     JS
@@ -39,8 +42,16 @@ module WebXR
       # @param type [Symbol] :Float32Array or :Uint32Array
       # @return [Array<Numeric>]
       def numbers(array, type)
-        @encoder ||= JS.eval(ENCODER_SOURCE)
-        @encoder.call(:encode, array, type.to_s).to_s.unpack1("m").unpack(UNPACK_FORMATS.fetch(type))
+        helpers.call(:encode, array, type.to_s).to_s.unpack1("m").unpack(UNPACK_FORMATS.fetch(type))
+      end
+
+      # @param coordinates [Array<Numeric>] x, y, z, w of the position, then of the orientation
+      # @return [JS::Object] XRRigidTransform
+      # @raise [Error] If the coordinates are invalid
+      def rigid_transform(*coordinates)
+        helpers.call(:transform, *coordinates)
+      rescue JS::Error => e
+        raise Error.from_js(e)
       end
 
       # Identity of a JS object, stable for as long as the object lives.
@@ -100,6 +111,10 @@ module WebXR
       end
 
       private
+
+      def helpers
+        @helpers ||= JS.eval(HELPERS_SOURCE)
+      end
 
       # Neither exceptions nor fiber switches can happen across the outer JS frame,
       # so the flag needs no protection from concurrent callbacks.

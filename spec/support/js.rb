@@ -105,8 +105,13 @@ module JS
       case code
       when "return {}"
         Object.new({})
-      when WebXR::Interop::ENCODER_SOURCE
-        Object.new({ "encode" => ->(array, type) { encode(array.value, type.to_s) } })
+      when WebXR::Interop::HELPERS_SOURCE
+        Object.new({
+          "encode" => ->(array, type) { encode(array.value, type.to_s) },
+          "transform" => ->(*coordinates) {
+            MockXRRigidTransform.new(*coordinates.each_slice(4).map { |x, y, z, w| Object.new({ "x" => x, "y" => y, "z" => z, "w" => w }) })
+          }
+        })
       else
         raise ArgumentError, "unexpected JS code: #{code}"
       end

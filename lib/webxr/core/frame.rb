@@ -84,15 +84,28 @@ module WebXR
     #   or nil if any joint is not tracked
     def hand_joints(hand, base_space)
       js_spaces = JS.global[:Array].call(:from, hand.js.call(:values))
-      count = js_spaces[:length].to_i
-      transforms = js_new(:Float32Array, count * 16)
-      radii = js_new(:Float32Array, count)
-      return nil unless js_call(:fillPoses, js_spaces, base_space, transforms) == true &&
-                        js_call(:fillJointRadii, js_spaces, radii) == true
+      radii = js_new(:Float32Array, js_spaces[:length].to_i)
+      matrices = joint_matrices(js_spaces, base_space)
+      return nil unless matrices && js_call(:fillJointRadii, js_spaces, radii) == true
 
-      matrices = Interop.numbers(transforms, :Float32Array).each_slice(16)
       Hand::JOINTS.zip(matrices, Interop.numbers(radii, :Float32Array)).to_h do |name, matrix, radius|
         [name, Hand::JointData.new(name:, matrix:, radius:)]
+      end
+    end
+
+    # Get the poses of all joints of the tracked body in a few JS calls, which is
+    # much faster than calling #pose for each joint.
+    # @param base_space [Space] The base reference space
+    # @return [Hash{String=>Hand::JointData}, nil] Joint data by joint name, with a radius of nil,
+    #   or nil if the body is not tracked
+    def body_joints(base_space)
+      js_body = js_prop(:body)
+      return nil if js_body.nil?
+
+      matrices = joint_matrices(JS.global[:Array].call(:from, js_body.call(:values)), base_space)
+      names = JS.global[:Array].call(:from, js_body.call(:keys)).call(:join, ",").to_s.split(",")
+      matrices && names.zip(matrices).to_h do |name, matrix|
+        [name, Hand::JointData.new(name:, matrix:, radius: nil)]
       end
     end
 
@@ -224,6 +237,15 @@ module WebXR
     # @api private
     def mark_inactive!
       @active = false
+    end
+
+    private
+
+    def joint_matrices(js_spaces, base_space)
+      transforms = js_new(:Float32Array, js_spaces[:length].to_i * 16)
+      return nil unless js_call(:fillPoses, js_spaces, base_space, transforms) == true
+
+      Interop.numbers(transforms, :Float32Array).each_slice(16)
     end
   end
 end

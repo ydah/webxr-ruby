@@ -113,6 +113,7 @@ class XRFrame {
     this.session = session;
     this.predictedDisplayTime = 16.5;
     this.trackedAnchors = session.anchors;
+    this.body = session.body;
     this.active = true;
   }
 
@@ -146,6 +147,7 @@ class XRFrame {
   fillPoses(spaces, baseSpace, transforms) {
     this.#assertActive();
     assertInstance(transforms, Float32Array);
+    if (spaces.some((space) => !space.transform)) return false;
     spaces.forEach((space, i) => transforms.set(this.getPose(space, baseSpace).transform.matrix, i * 16));
     return true;
   }
@@ -199,6 +201,7 @@ class XRSession extends EventTarget {
   isSystemKeyboardSupported = false;
   renderState = { depthNear: 0.1, depthFar: 1000, baseLayer: null };
   anchors = new Set();
+  body = new Map(["hips", "head"].map((jointName, y) => [jointName, Object.assign(new XRSpace(new XRRigidTransform({ y })), { jointName })]));
   markerTrackingActive = false;
   markers = [
     { markerSpace: new XRSpace(), payloadString: "https://example.com", extent: { widthInMeters: 0.25, heightInMeters: 0.5 } },

@@ -222,7 +222,8 @@ Every property read crosses the Ruby/JavaScript boundary, so avoid it in the ren
   and `transform.js_matrix`.
 - Keep hold of poses, views and transforms within a frame. They cache their matrices, but
   `frame.viewer_pose` returns a new object each time.
-- Use `frame.hand_joints` instead of calling `frame.joint_pose` for each joint.
+- Use `frame.hand_joints` instead of calling `frame.joint_pose` for each joint, and `frame.body_joints`
+  instead of calling `frame.pose` for each joint of a body.
 
 ## Development
 

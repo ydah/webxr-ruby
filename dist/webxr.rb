@@ -427,7 +427,7 @@ module WebXR
 end
 module WebXR
   module Interop
-    ENCODER_SOURCE = <<~JS
+    HELPERS_SOURCE = <<~JS
       return {
         encode(array, type) {
           const typed = array instanceof globalThis[type] ? array : globalThis[type].from(array);
@@ -437,6 +437,9 @@ module WebXR
             binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
           }
           return btoa(binary);
+        },
+        transform(px, py, pz, pw, ox, oy, oz, ow) {
+          return new XRRigidTransform({ x: px, y: py, z: pz, w: pw }, { x: ox, y: oy, z: oz, w: ow });
         }
       }
     JS
@@ -449,8 +452,12 @@ module WebXR
         value == nil ? nil : value
       end
       def numbers(array, type)
-        @encoder ||= JS.eval(ENCODER_SOURCE)
-        @encoder.call(:encode, array, type.to_s).to_s.unpack1("m").unpack(UNPACK_FORMATS.fetch(type))
+        helpers.call(:encode, array, type.to_s).to_s.unpack1("m").unpack(UNPACK_FORMATS.fetch(type))
+      end
+      def rigid_transform(*coordinates)
+        helpers.call(:transform, *coordinates)
+      rescue JS::Error => e
+        raise Error.from_js(e)
       end
       def object_id_of(js_object)
         @object_ids ||= JS.global[:WeakMap].new
@@ -486,6 +493,9 @@ module WebXR
         nil
       end
       private
+      def helpers
+        @helpers ||= JS.eval(HELPERS_SOURCE)
+      end
       def run_nested(&block)
         outer = @nested
         @nested = true
@@ -970,14 +980,20 @@ module WebXR
     end
     def hand_joints(hand, base_space)
       js_spaces = JS.global[:Array].call(:from, hand.js.call(:values))
-      count = js_spaces[:length].to_i
-      transforms = js_new(:Float32Array, count * 16)
-      radii = js_new(:Float32Array, count)
-      return nil unless js_call(:fillPoses, js_spaces, base_space, transforms) == true &&
-                        js_call(:fillJointRadii, js_spaces, radii) == true
-      matrices = Interop.numbers(transforms, :Float32Array).each_slice(16)
+      radii = js_new(:Float32Array, js_spaces[:length].to_i)
+      matrices = joint_matrices(js_spaces, base_space)
+      return nil unless matrices && js_call(:fillJointRadii, js_spaces, radii) == true
       Hand::JOINTS.zip(matrices, Interop.numbers(radii, :Float32Array)).to_h do |name, matrix, radius|
         [name, Hand::JointData.new(name:, matrix:, radius:)]
+      end
+    end
+    def body_joints(base_space)
+      js_body = js_prop(:body)
+      return nil if js_body.nil?
+      matrices = joint_matrices(JS.global[:Array].call(:from, js_body.call(:values)), base_space)
+      names = JS.global[:Array].call(:from, js_body.call(:keys)).call(:join, ",").to_s.split(",")
+      matrices && names.zip(matrices).to_h do |name, matrix|
+        [name, Hand::JointData.new(name:, matrix:, radius: nil)]
       end
     end
     def fill_joint_radii(joint_spaces, float32_array)
@@ -1045,6 +1061,12 @@ module WebXR
     end
     def mark_inactive!
       @active = false
+    end
+    private
+    def joint_matrices(js_spaces, base_space)
+      transforms = js_new(:Float32Array, js_spaces[:length].to_i * 16)
+      return nil unless js_call(:fillPoses, js_spaces, base_space, transforms) == true
+      Interop.numbers(transforms, :Float32Array).each_slice(16)
     end
   end
 end
@@ -1123,14 +1145,11 @@ module WebXR
 end
 module WebXR
   class RigidTransform < JSWrapper
-    ORIGIN = { x: 0, y: 0, z: 0, w: 1 }.freeze
-    private_constant :ORIGIN
     def initialize(js_transform = nil, position: nil, orientation: nil)
       if js_transform
         super(js_transform)
       else
-        js_points = [position, orientation].map { |point| to_js_object(ORIGIN.merge(point || {})) }
-        super(js_new(:XRRigidTransform, *js_points))
+        super(Interop.rigid_transform(*coordinates(position), *coordinates(orientation)))
       end
     end
     def position
@@ -1179,6 +1198,10 @@ module WebXR
       transform_direction(x: 0.0, y: 0.0, z: -1.0)
     end
     private
+    def coordinates(point)
+      return [0, 0, 0, 1] unless point
+      [point[:x] || 0, point[:y] || 0, point[:z] || 0, point[:w] || 1]
+    end
     def multiply_quaternions(a, b)
       ax, ay, az, aw = a.values_at(:x, :y, :z, :w)
       bx, by, bz, bw = b.values_at(:x, :y, :z, :w)
