@@ -4,58 +4,8 @@
 # their Ruby counterparts: false is truthy, undefined is not nil?, and exceptions
 # or fiber switches at the wrong moment abort the VM.
 
-FAILURES = []
-
-def test(name)
-  yield
-  puts "ok   #{name}"
-rescue Exception => e
-  FAILURES << name
-  puts "FAIL #{name}: #{e.class}: #{e.message.lines.first&.chomp} (#{e.backtrace&.first})"
-end
-
-def assert_equal(expected, actual)
-  raise "expected #{expected.inspect}, got #{actual.inspect}" unless expected == actual
-end
-
-def assert_raises(error_class)
-  yield
-rescue error_class => e
-  e
-else
-  raise "expected #{error_class}"
-end
-
-def sleep_ms(duration)
-  JS.eval("return new Promise((resolve) => setTimeout(resolve, #{duration}))").await
-end
-
-def capture_console_errors
-  console = JS.global[:console]
-  original = console[:error]
-  messages = []
-  console[:error] = proc { |message| messages << message.to_s; nil }
-  yield
-  messages
-ensure
-  console[:error] = original
-end
-
 def new_session(**options)
   WebXR.system.request_session("immersive-vr", **options)
-end
-
-def with_frame(session)
-  result = error = nil
-  session.request_animation_frame do |_time, frame|
-    result = yield frame
-  rescue StandardError => e
-    error = e
-  end
-  sleep_ms(10)
-  raise error if error
-
-  result
 end
 
 test("session_supported? converts JS booleans") do
@@ -127,11 +77,9 @@ test("each_frame runs until stopped and yields wrapped frames") do
     count += 1
     frames.stop if count == 3
   end
-  sleep_ms(50)
+  wait_until { count == 3 && other > 4 }
   assert_equal 3, count
   assert_equal false, frames.running?
-  raise "stopped the other loop" unless other > 4
-
   assert_equal session, frame.session
   assert_equal false, frame.active?
 end
@@ -144,10 +92,9 @@ test("exceptions in callbacks are logged and do not stop the loop") do
       count += 1
       raise "boom" if count == 1
     end
-    sleep_ms(30)
+    wait_until { count > 1 }
   end
   session.end_session
-  raise "loop stopped" unless count > 1
 
   assert_equal 1, messages.size
   assert_equal true, messages.first.include?("boom")
@@ -188,13 +135,19 @@ test("event handlers can await, and can be removed") do
   end
   fire_select = session.js[:fireSelect].bind(session.js)
   JS.global.call(:setTimeout, fire_select, 0)
-  sleep_ms(10)
-  assert_equal 1, anchors.size
+  wait_until { anchors.size == 1 }
 
   session.off(:select, handler)
   JS.global.call(:setTimeout, fire_select, 0)
   sleep_ms(10)
   assert_equal 1, anchors.size
+end
+
+test("WebXR.callback lets page events request sessions") do
+  session = nil
+  JS.global.call(:setTimeout, WebXR.callback { session = new_session }, 0)
+  wait_until { session }
+  assert_equal WebXR::Session, session.class
 end
 
 test("awaiting in a synchronously dispatched event is an error, not a crash") do
@@ -213,7 +166,7 @@ test("anchors are equal across frames") do
   session.request_animation_frame do |_time, frame|
     anchor = frame.create_anchor(WebXR::RigidTransform.new(position: { x: 1 }), space)
   end
-  sleep_ms(10)
+  wait_until { anchor }
   tracked = with_frame(session, &:tracked_anchors)
   assert_equal 1, tracked.size
   assert_equal true, tracked.include?(anchor)
@@ -246,7 +199,7 @@ test("hit testing with an offset ray") do
     position = hit.pose(space).position
     anchor = hit.create_anchor
   end
-  sleep_ms(10)
+  wait_until { anchor }
   assert_equal({ x: 0.0, y: 0.0, z: -2.0, w: 1.0 }, position)
   assert_equal WebXR::Space, anchor.anchor_space.class
 end
@@ -284,11 +237,12 @@ test("SessionManager waits for the session to end") do
   manager = WebXR::Helpers::SessionManager.new
   frames = 0
   session = manager.start_vr do |current, _space|
-    current.each_frame { frames += 1 }
-    JS.global.call(:setTimeout, proc { JS.global[:lastSession].end; nil }, 30)
+    current.each_frame do
+      frames += 1
+      current.js.end if frames == 2
+    end
   end
-  raise "ended before rendering" unless frames > 1
-
+  assert_equal 2, frames
   assert_equal true, session.ended?
   assert_equal false, manager.active?
 end
@@ -312,7 +266,7 @@ test("RenderingHelper renders each view into its viewport") do
     const calls = [];
     const record = (name) => (...args) => { calls.push([name, ...args]); };
     return { calls, COLOR_BUFFER_BIT: 0x4000, DEPTH_BUFFER_BIT: 0x100, FRAMEBUFFER: 0x8D40,
-             bindFramebuffer: () => {}, clearColor: () => {}, clear: record("clear"), viewport: record("viewport") }
+             makeXRCompatible: async () => {}, bindFramebuffer: () => {}, clearColor: () => {}, clear: record("clear"), viewport: record("viewport") }
   JS
   renderer = WebXR::Helpers::RenderingHelper.new(session, gl, space)
   layer = renderer.setup_layer(antialias: false)
@@ -323,7 +277,7 @@ test("RenderingHelper renders each view into its viewport") do
     eyes << view.eye
     renderer.stop
   end
-  sleep_ms(30)
+  wait_until { eyes.size == 2 }
   assert_equal %w[left right], eyes
   assert_equal '[["clear",16640],["viewport",0,0,100,100],["viewport",100,0,100,100]]',
                JS.global[:JSON].stringify(gl[:calls]).to_s
@@ -341,6 +295,94 @@ test("InputHelper detects pinches and button states") do
   assert_equal [false, true], [near, far]
 end
 
-puts "#{FAILURES.size} failures"
-# Loops left running by a test would keep the process alive
-JS.global[:process].exit(FAILURES.empty? ? 0 : 1)
+test("composition layers accept Ruby values and read them back") do
+  session = new_session(required_features: ["layers"])
+  space = session.request_reference_space("local")
+  binding = WebXR::WebGLBinding.new(session, JS.eval("return {}"))
+  transform = WebXR::RigidTransform.new(position: { z: -1 })
+  size = { view_pixel_width: 64, view_pixel_height: 32 }
+
+  quad = binding.create_quad_layer(space:, transform:, width: 2.0, layout: :mono, is_static: true, **size)
+  assert_equal [2.0, 1.0, "mono"], [quad.width, quad.height, quad.layout]
+  assert_equal [space, transform], [quad.space, quad.transform]
+  quad.transform = WebXR::RigidTransform.new(position: { x: 3 })
+  quad.space = space
+  quad.opacity = 0.5
+  quad.blend_texture_source_alpha = true
+  assert_equal [3.0, 0.5, true], [quad.transform.position[:x], quad.opacity, quad.blend_texture_source_alpha?]
+  assert_equal false, quad.force_mono_presentation?
+
+  cube = binding.create_cube_layer(space:, **size)
+  cube.orientation = { y: 1, w: 0 }
+  assert_equal({ x: 0.0, y: 1.0, z: 0.0, w: 0.0 }, cube.orientation)
+
+  assert_raises(WebXR::Error) { binding.create_quad_layer(**size) }
+
+  projection = binding.create_projection_layer(texture_type: "texture-array")
+  assert_equal({ width: 128, height: 64 }, projection.texture_size)
+  assert_equal nil, projection.fixed_foveation
+  projection.fixed_foveation = 0.5
+  assert_equal 0.5, projection.fixed_foveation
+  assert_equal nil, projection.delta_pose
+
+  session.update_render_state(layers: [projection, quad, cube])
+  assert_equal [WebXR::ProjectionLayer, WebXR::QuadLayer, WebXR::CubeLayer], session.render_state.layers.map(&:class)
+  assert_equal quad, session.render_state.layers[1]
+
+  image, view_image = with_frame(session) do |frame|
+    [binding.sub_image(quad, frame), binding.view_sub_image(projection, frame.viewer_pose(space).right_view)]
+  end
+  assert_equal [0, 0, 64, 32], image.viewport.to_a
+  assert_equal nil, image.depth_stencil_texture
+  assert_equal [1, 128, nil], [view_image.image_index, view_image.texture_width, view_image.depth_stencil_texture_width]
+end
+
+test("redraw events are delivered to layers") do
+  session = new_session
+  space = session.request_reference_space("local")
+  binding = WebXR::WebGLBinding.new(session, JS.eval("return {}"))
+  quad = binding.create_quad_layer(space:, view_pixel_width: 1, view_pixel_height: 1)
+  redrawn = []
+  quad.on_redraw { |event| redrawn << event.layer }
+  JS.global[:setTimeout].apply(quad.js[:fireRedraw].bind(quad.js), 0)
+  wait_until { redrawn.any? }
+  assert_equal [quad], redrawn
+end
+
+test("media layers") do
+  session = new_session
+  space = session.request_reference_space("local")
+  binding = WebXR::MediaBinding.new(session)
+  video = JS.eval("return {}")
+  layer = binding.create_fisheye_layer(video, space:, lens: { field_of_view: 3.0, radial_distortion: [0.1, 0.2] })
+  assert_equal WebXR::FisheyeLayer, layer.class
+  assert_equal '{"fieldOfView":3,"radialDistortion":[0.1,0.2]}', JS.global[:JSON].stringify(layer.js[:lens]).to_s
+  assert_equal WebXR::EquirectLayer, binding.create_equirect_layer(video, space:, radius: 2.0).class
+end
+
+test("light estimation") do
+  session = new_session
+  probe = session.request_light_probe
+  assert_equal WebXR::Space, probe.probe_space.class
+  estimate = with_frame(session) { |frame| frame.light_estimate(probe) }
+  assert_equal [0.5] * 27, estimate.spherical_harmonics_coefficients
+  assert_equal({ x: 0.0, y: 1.0, z: 0.0, w: 0.0 }, estimate.primary_light_direction)
+end
+
+test("marker tracking") do
+  session = new_session
+  assert_equal false, session.marker_tracking_active?
+  session.resume_marker_tracking
+  assert_equal true, session.marker_tracking_active?
+  first = with_frame(session, &:marker_tracking_results)
+  second = with_frame(session, &:marker_tracking_results)
+  assert_equal %w[tracked emulated], first.map(&:tracking_state)
+  assert_equal ["https://example.com", nil], first.map { |result| result.marker.payload_string }
+  assert_equal [{ width: 0.25, height: 0.5 }, nil], first.map { |result| result.marker.extent }
+  assert_equal WebXR::Space, first.first.marker.marker_space.class
+  assert_equal first.map(&:marker), second.map(&:marker)
+  session.pause_marker_tracking
+  assert_equal [], with_frame(session, &:marker_tracking_results)
+end
+
+finish

@@ -45,3 +45,5 @@ session.request_animation_frame do |_time, frame|
 end
 JS.eval("return new Promise((resolve) => setTimeout(resolve, 50))").await
 raise "benchmark did not run" unless done
+
+finish

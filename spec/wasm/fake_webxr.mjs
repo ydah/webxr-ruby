@@ -1,6 +1,6 @@
 // A small WebXR implementation that is as strict about its arguments as browsers are.
 
-class DOMPointReadOnly {
+export class DOMPointReadOnly {
   constructor(x = 0, y = 0, z = 0, w = 1) {
     Object.assign(this, { x, y, z, w });
   }
@@ -156,6 +156,22 @@ class XRFrame {
     return true;
   }
 
+  getLightEstimate(probe) {
+    this.#assertActive();
+    assertInstance(probe, XRLightProbe);
+    return {
+      sphericalHarmonicsCoefficients: new Float32Array(27).fill(0.5),
+      primaryLightDirection: point({ y: 1, w: 0 }),
+      primaryLightIntensity: point(),
+    };
+  }
+
+  getMarkerTrackingResults() {
+    this.#assertActive();
+    if (!this.session.markerTrackingActive) return [];
+    return this.session.markers.map((marker, i) => ({ marker, trackingState: i ? "emulated" : "tracked" }));
+  }
+
   getHitTestResults(source) {
     this.#assertActive();
     const transform = new XRRigidTransform({ z: -2 });
@@ -183,6 +199,11 @@ class XRSession extends EventTarget {
   isSystemKeyboardSupported = false;
   renderState = { depthNear: 0.1, depthFar: 1000, baseLayer: null };
   anchors = new Set();
+  markerTrackingActive = false;
+  markers = [
+    { markerSpace: new XRSpace(), payloadString: "https://example.com", extent: { widthInMeters: 0.25, heightInMeters: 0.5 } },
+    { markerSpace: new XRSpace(), payloadString: null, extent: null },
+  ];
   inputSources = ["left", "right"].map((handedness) => ({
     handedness,
     targetRayMode: "tracked-pointer",
@@ -205,6 +226,7 @@ class XRSession extends EventTarget {
 
   updateRenderState(state) {
     if (state.baseLayer) assertInstance(state.baseLayer, XRWebGLLayer);
+    state.layers?.forEach((layer) => assertInstance(layer, XRCompositionLayer));
     this.renderState = { ...this.renderState, ...state };
   }
 
@@ -217,6 +239,18 @@ class XRSession extends EventTarget {
     assertInstance(space, XRSpace);
     if (offsetRay) assertInstance(offsetRay, XRRay);
     return { entityTypes, cancel() {} };
+  }
+
+  async requestLightProbe() {
+    return new XRLightProbe();
+  }
+
+  pauseMarkerTracking() {
+    this.markerTrackingActive = false;
+  }
+
+  resumeMarkerTracking() {
+    this.markerTrackingActive = true;
   }
 
   requestAnimationFrame(callback) {
@@ -269,6 +303,109 @@ class XRWebGLLayer extends EventTarget {
   }
 }
 
+class XRLightProbe extends EventTarget {
+  probeSpace = new XRSpace();
+}
+
+// WebIDL attributes convert or reject the values assigned to them
+const attribute = (type, name, convert) => {
+  const key = Symbol(name);
+  Object.defineProperty(type.prototype, name, {
+    get() {
+      return this[key];
+    },
+    set(value) {
+      this[key] = convert(value);
+    },
+  });
+};
+const instanceOf = (type) => (value) => {
+  assertInstance(value, type);
+  return value;
+};
+const float = (value) => {
+  if (!Number.isFinite(Number(value))) throw new TypeError("The provided float value is non-finite");
+  return Number(value);
+};
+const nullable = (convert) => (value) => (value == null ? null : convert(value));
+
+class XRCompositionLayer extends EventTarget {
+  constructor(init, defaults = {}) {
+    super();
+    Object.assign(this, { layout: "mono", opacity: 1, blendTextureSourceAlpha: false }, defaults, init);
+  }
+
+  // Test helper standing in for the compositor
+  fireRedraw() {
+    this.dispatchEvent(Object.assign(new Event("redraw"), { layer: this }));
+  }
+}
+attribute(XRCompositionLayer, "opacity", float);
+attribute(XRCompositionLayer, "blendTextureSourceAlpha", Boolean);
+
+class XRProjectionLayer extends XRCompositionLayer {
+  textureWidth = 128;
+  textureHeight = 64;
+}
+attribute(XRProjectionLayer, "fixedFoveation", nullable(float));
+attribute(XRProjectionLayer, "deltaPose", nullable(instanceOf(XRRigidTransform)));
+
+const spatialLayer = (name) => {
+  const type = {
+    [name]: class extends XRCompositionLayer {
+      constructor(init, defaults) {
+        if (!init.space) throw new TypeError("required member space is undefined.");
+        super(init, defaults);
+      }
+    },
+  }[name];
+  attribute(type, "space", instanceOf(XRSpace));
+  attribute(type, "transform", instanceOf(XRRigidTransform));
+  attribute(type, "orientation", instanceOf(DOMPointReadOnly));
+  return type;
+};
+const XRQuadLayer = spatialLayer("XRQuadLayer");
+const XRCubeLayer = spatialLayer("XRCubeLayer");
+const XREquirectLayer = spatialLayer("XREquirectLayer");
+const XRFisheyeLayer = spatialLayer("XRFisheyeLayer");
+
+class XRWebGLBinding {
+  constructor(session) {
+    assertInstance(session, XRSession);
+  }
+  createProjectionLayer(init) {
+    return new XRProjectionLayer(init);
+  }
+  createQuadLayer(init) {
+    return new XRQuadLayer(init, { width: 1, height: 1 });
+  }
+  createCubeLayer(init) {
+    return new XRCubeLayer(init);
+  }
+  getSubImage(layer, frame) {
+    assertInstance(layer, XRCompositionLayer);
+    assertInstance(frame, XRFrame);
+    return { viewport: { x: 0, y: 0, width: layer.viewPixelWidth, height: layer.viewPixelHeight }, depthStencilTexture: null };
+  }
+  getViewSubImage(layer, view) {
+    assertInstance(layer, XRProjectionLayer);
+    return { imageIndex: view.index, colorTextureWidth: 128, colorTextureHeight: 64, depthStencilTextureWidth: null };
+  }
+}
+
+class XRMediaBinding {
+  constructor(session) {
+    assertInstance(session, XRSession);
+  }
+  createEquirectLayer(video, init) {
+    return new XREquirectLayer(init);
+  }
+  createFisheyeLayer(video, init) {
+    if (!Number.isFinite(init.lens?.fieldOfView)) throw new TypeError("required member fieldOfView is undefined.");
+    return new XRFisheyeLayer(init);
+  }
+}
+
 class XRSystem extends EventTarget {
   async isSessionSupported(mode) {
     return mode !== "immersive-ar";
@@ -276,12 +413,11 @@ class XRSystem extends EventTarget {
 
   async requestSession(mode, init = {}) {
     if (mode === "immersive-ar") throw new DOMException("AR is not supported", "NotSupportedError");
-    globalThis.lastSession = new XRSession(mode, init);
-    return globalThis.lastSession;
+    return new XRSession(mode, init);
   }
 }
 
-export function installFakeWebXR() {
-  Object.assign(globalThis, { DOMPointReadOnly, XRRigidTransform, XRRay, XRWebGLLayer });
+export function install() {
+  Object.assign(globalThis, { DOMPointReadOnly, XRRigidTransform, XRRay, XRWebGLLayer, XRWebGLBinding, XRMediaBinding });
   Object.defineProperty(globalThis.navigator, "xr", { value: new XRSystem() });
 }
