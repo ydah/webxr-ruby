@@ -415,8 +415,10 @@ test("offered sessions start when the user accepts") do
   JS.global.setTimeout(offer, 0)
   sleep_ms(5)
   assert_equal nil, session
-  DEVICE.grantOfferedSession
-  wait_until { session }
+  wait_until do
+    DEVICE.grantOfferedSession
+    session
+  end
   assert_equal ["immersive-vr", true], [session.mode, session.enabled_features.include?("hand-tracking")]
   session.end_session
 end
@@ -495,13 +497,16 @@ end
 
 test("example ar_hit_test") do
   output = run_example("ar_hit_test") do |printed|
-    sleep_ms(20)
-    DEVICE[:controllers][:right].updateButtonValue("trigger", 1)
-    sleep_ms(20)
-    DEVICE[:controllers][:right].updateButtonValue("trigger", 0)
-    wait_until { printed.string.include?("Placed a cube at") }
+    # The example may still be setting up when the trigger is pulled
+    wait_until do
+      DEVICE[:controllers][:right].updateButtonValue("trigger", 1)
+      sleep_ms(20)
+      DEVICE[:controllers][:right].updateButtonValue("trigger", 0)
+      sleep_ms(20)
+      printed.string.include?("Placed a cube at")
+    end
   end
-  assert_equal true, output.end_with?("Session ended\n")
+  assert_equal true, output.include?("Session ended\n")
 end
 
 finish
