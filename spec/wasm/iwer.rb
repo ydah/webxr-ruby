@@ -328,6 +328,20 @@ test("gamepads and haptics") do
   end
 end
 
+test("a pulse does not have to block the frame") do
+  with_session("immersive-vr") do |session, space|
+    wait_until { session.input_sources.right }
+    pose, value = with_frame(session) do |frame|
+      actuator = session.input_sources.right.gamepad.haptic_actuators.first
+      # The emulator ends every pulse at once, unlike a real controller
+      actuator.js[:pulse] = JS.eval("return (value, duration) => new Promise((resolve) => setTimeout(resolve, duration))")
+      value = actuator.pulse(0.5, 50, wait: false)
+      [frame.viewer_pose(space), value]
+    end
+    assert_equal [WebXR::ViewerPose, nil], [pose.class, value]
+  end
+end
+
 test("hand joints one by one") do
   DEVICE[:primaryInputMode] = "hand"
   with_session("immersive-vr", required_features: ["hand-tracking"], hand_tracking: { frequency_hint: "high" }) do |session, space|

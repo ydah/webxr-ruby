@@ -36,6 +36,7 @@
 
 ### Added
 
+- `HapticActuator#pulse` accepts `wait: false`, to vibrate while handling a frame.
 - `RenderingHelper#reference_space=` and `InputHelper#reference_space=`, to move the user.
 - `InputHelper#each_button_press`, for buttons without events such as A, B and the thumbstick.
 - A warning in the browser console when waiting in a block where ruby.wasm can corrupt the result, e.g. of `map`.

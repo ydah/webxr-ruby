@@ -1761,8 +1761,9 @@ module WebXR
     def play_effect(effect_type, params = {})
       js_await(js_call(:playEffect, effect_type, to_js_object(params)))
     end
-    def pulse(value, duration)
-      js_await(js_call(:pulse, value, duration))
+    def pulse(value, duration, wait: true)
+      promise = js_call(:pulse, value, duration)
+      js_await(promise) if wait
     end
     def reset
       js_await(js_call(:reset))

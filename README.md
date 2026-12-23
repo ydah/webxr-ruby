@@ -159,10 +159,11 @@ session.each_frame do |time, frame|
 end
 ```
 
-Controllers can vibrate:
+Controllers can vibrate. Without `wait: false`, `pulse` waits until the vibration ends, and the frame cannot
+be used afterwards:
 
 ```ruby
-source.gamepad&.haptic_actuators&.first&.pulse(0.5, 100) # half strength for 100 ms
+source.gamepad&.haptic_actuators&.first&.pulse(0.5, 100, wait: false) # half strength for 100 ms
 ```
 
 Move the user with the thumbstick by shifting the reference space:

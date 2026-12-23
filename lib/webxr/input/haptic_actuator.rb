@@ -17,11 +17,14 @@ module WebXR
     end
 
     # Pulse the actuator if supported.
-    # @param value [Float]
-    # @param duration [Float]
-    # @return [Object]
-    def pulse(value, duration)
-      js_await(js_call(:pulse, value, duration))
+    # @param value [Float] Strength from 0.0 to 1.0
+    # @param duration [Float] Duration in milliseconds
+    # @param wait [Boolean] Whether to wait until the pulse has ended. Pass false while handling a frame,
+    #   which cannot be used anymore after waiting
+    # @return [Object, nil] nil if it does not wait
+    def pulse(value, duration, wait: true)
+      promise = js_call(:pulse, value, duration)
+      js_await(promise) if wait
     end
 
     # Reset any active haptic effect.
