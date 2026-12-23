@@ -57,7 +57,7 @@ module WebXR
       # Get the primary controller (first available)
       # @return [InputSource, nil]
       def primary_controller
-        left_controller || right_controller || @session.input_sources.first
+        left_controller || right_controller || @session.input_sources[0]
       end
 
       # Get the pose of an input source

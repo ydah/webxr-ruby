@@ -457,6 +457,13 @@ module WebXR
             z: w * o.z + x * o.y - y * o.x + z * o.w,
             w: w * o.w - x * o.x - y * o.y - z * o.z
           });
+        },
+        // ruby.wasm never releases the arguments it passes to a Proc, so the Proc fetches them itself
+        function(handler) {
+          return (...args) => {
+            this.arguments = args;
+            handler();
+          };
         }
       }
     JS
@@ -494,10 +501,14 @@ module WebXR
         promise.await
       end
       def callback(&block)
-        proc do |*args|
-          run { block.call(*args) }
+        function { |*args| run { block.call(*args) } }
+      end
+      def function
+        helpers.call(:function, proc do
+          args = helpers[:arguments]
+          yield(*Array.new(args[:length].to_i) { |i| args[i] })
           nil
-        end.to_js
+        end)
       end
       def run(&block)
         return run_nested(&block) if nested?
@@ -524,7 +535,7 @@ module WebXR
         @nested = outer
       end
       def nested?
-        !caller_locations(3, 1).to_a.empty?
+        !caller_locations(4, 1).to_a.empty?
       end
       def guard
         yield
@@ -932,12 +943,11 @@ module WebXR
       event.to_s
     end
     def frame_callback(&block)
-      proc do |time, js_frame|
+      Interop.function do |time, js_frame|
         frame = Frame.new(js_frame, self)
         Interop.run { block.call(time.to_f, frame) }
         frame.mark_inactive!
-        nil
-      end.to_js
+      end
     end
     def wrap_event(event, js_event)
       case event
@@ -1556,10 +1566,10 @@ module WebXR
       select { |source| source.handedness == handedness }
     end
     def left
-      find(&:left?)
+      to_a.find(&:left?)
     end
     def right
-      find(&:right?)
+      to_a.find(&:right?)
     end
     def tracked_pointers
       select(&:tracked_pointer?)
@@ -3002,7 +3012,7 @@ module WebXR
         @session.input_sources.right
       end
       def primary_controller
-        left_controller || right_controller || @session.input_sources.first
+        left_controller || right_controller || @session.input_sources[0]
       end
       def pose_for(source, frame)
         frame.pose(source.target_ray_space, @reference_space)

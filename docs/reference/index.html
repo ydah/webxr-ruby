@@ -38,7 +38,7 @@
 <h2 id="requirements">Requirements</h2>
 <ul>
 <li>Ruby 3.2+</li>
-<li><a href="https://github.com/ruby/ruby.wasm">ruby.wasm</a> runtime (for browser execution)</li>
+<li><a href="https://github.com/ruby/ruby.wasm">ruby.wasm</a> runtime (for browser execution), preferably with Ruby 4.0. It uses about 250 MB more memory than Ruby 3.4.1, but there, using <code>break</code> or <code>rescue</code> on every frame causes a <code>SystemStackError</code> every few seconds</li>
 <li>WebXR-compatible browser (Chrome, Edge, Firefox, etc.)</li>
 </ul>
 <h2 id="usage">Usage</h2>

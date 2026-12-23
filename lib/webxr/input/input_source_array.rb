@@ -61,13 +61,13 @@ module WebXR
     # Get the left controller
     # @return [InputSource, nil]
     def left
-      find(&:left?)
+      to_a.find(&:left?)
     end
 
     # Get the right controller
     # @return [InputSource, nil]
     def right
-      find(&:right?)
+      to_a.find(&:right?)
     end
 
     # Get all tracked pointer inputs

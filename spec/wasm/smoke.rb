@@ -219,6 +219,18 @@ test("rays default to -Z and accept a direction alone") do
   assert_equal({ x: 3.0, y: 0.0, z: 0.0 }, ray.point_at(3))
 end
 
+test("callbacks do not retain their arguments") do
+  callback = WebXR.callback { |*| nil }
+  count = lambda do
+    GC.start
+    ObjectSpace.count_objects[:T_DATA]
+  end
+  before = count.call
+  JS.eval("return (callback) => { for (let i = 0; i < 1000; i++) callback({}, {}); }").apply(callback)
+  growth = count.call - before
+  raise "#{growth} objects retained" if growth > 100
+end
+
 test("transform multiplication matches applying the transforms in turn") do
   half = Math.sqrt(0.5)
   turn = WebXR::RigidTransform.new(position: { x: 1 }, orientation: { y: half, w: half })

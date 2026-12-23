@@ -111,7 +111,14 @@ module JS
           "transform" => ->(*coordinates) {
             MockXRRigidTransform.new(*coordinates.each_slice(4).map { |x, y, z, w| Object.new({ "x" => x, "y" => y, "z" => z, "w" => w }) })
           }
-        })
+        }).tap do |helpers|
+          helpers[:function] = lambda do |handler|
+            lambda do |*args|
+              helpers[:arguments] = args
+              handler.apply
+            end
+          end
+        end
       else
         raise ArgumentError, "unexpected JS code: #{code}"
       end

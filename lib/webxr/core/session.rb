@@ -382,12 +382,11 @@ module WebXR
     end
 
     def frame_callback(&block)
-      proc do |time, js_frame|
+      Interop.function do |time, js_frame|
         frame = Frame.new(js_frame, self)
         Interop.run { block.call(time.to_f, frame) }
         frame.mark_inactive!
-        nil
-      end.to_js
+      end
     end
 
     def wrap_event(event, js_event)

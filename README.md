@@ -35,7 +35,7 @@ single-file version, [dist/webxr.rb](dist/webxr.rb), with a script tag. This pag
 
 ```html
 <!DOCTYPE html>
-<script src="https://cdn.jsdelivr.net/npm/@ruby/3.4-wasm-wasi@2.8.1/dist/browser.script.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/browser.script.iife.js"></script>
 <script type="text/ruby" src="https://cdn.jsdelivr.net/gh/ydah/webxr-ruby@main/dist/webxr.rb"></script>
 <button id="start">Enter VR</button>
 <canvas id="canvas"></canvas>
@@ -63,7 +63,9 @@ draw with WebGL and react to the controllers.
 ## Requirements
 
 - Ruby 3.2+
-- [ruby.wasm](https://github.com/ruby/ruby.wasm) runtime (for browser execution)
+- [ruby.wasm](https://github.com/ruby/ruby.wasm) runtime (for browser execution), preferably with Ruby 4.0.
+  It uses about 250 MB more memory than Ruby 3.4.1, but there, using `break` or `rescue` on every frame
+  causes a `SystemStackError` every few seconds
 - WebXR-compatible browser (Chrome, Edge, Firefox, etc.)
 
 ## Usage

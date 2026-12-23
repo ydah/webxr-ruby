@@ -37,6 +37,13 @@ module WebXR
             z: w * o.z + x * o.y - y * o.x + z * o.w,
             w: w * o.w - x * o.x - y * o.y - z * o.z
           });
+        },
+        // ruby.wasm never releases the arguments it passes to a Proc, so the Proc fetches them itself
+        function(handler) {
+          return (...args) => {
+            this.arguments = args;
+            handler();
+          };
         }
       }
     JS
@@ -106,10 +113,17 @@ module WebXR
       # creates a distinct JS function.
       # @return [JS::Object]
       def callback(&block)
-        proc do |*args|
-          run { block.call(*args) }
+        function { |*args| run { block.call(*args) } }
+      end
+
+      # Convert a block to a JS function. The block must call .run to be safe to call from the browser.
+      # @return [JS::Object]
+      def function
+        helpers.call(:function, proc do
+          args = helpers[:arguments]
+          yield(*Array.new(args[:length].to_i) { |i| args[i] })
           nil
-        end.to_js
+        end)
       end
 
       # Run a block on behalf of a JS caller.
@@ -151,9 +165,9 @@ module WebXR
       end
 
       # A callback invoked by the browser has no Ruby frames below it. The frames
-      # above that are nested?, run and the callback's proc.
+      # above that are nested?, run, the block of .function and the proc calling it.
       def nested?
-        !caller_locations(3, 1).to_a.empty?
+        !caller_locations(4, 1).to_a.empty?
       end
 
       def guard
