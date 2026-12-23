@@ -146,6 +146,12 @@ session.on(:select) do |event|
 end
 ```
 
+Controllers can vibrate:
+
+```ruby
+source.gamepad&.haptic_actuators&.first&.pulse(0.5, 100) # half strength for 100 ms
+```
+
 ### Hand Tracking
 
 ```ruby
@@ -181,6 +187,28 @@ session.each_frame do |time, frame|
 end
 ```
 
+### Anchors
+
+An anchor stays in place in the real world while the device refines its tracking. Request the
+`"anchors"` feature as well to create one from a hit test result:
+
+```ruby
+anchor = nil
+
+session.on(:select) do |event|
+  hit = event.frame.hit_test_results(hit_test_source).first
+  anchor = hit.create_anchor if hit
+end
+
+session.each_frame do |time, frame|
+  pose = anchor && frame.pose(anchor.anchor_space, space)
+  # Draw the object at pose.position
+end
+```
+
+On browsers that support it, `uuid = anchor.request_persistent_handle` keeps the anchor for later
+sessions, which get it back with `session.restore_persistent_anchor(uuid)`.
+
 ### Marker Tracking
 
 ```ruby
@@ -192,6 +220,42 @@ session.each_frame do |time, frame|
     marker = result.marker
     pose = frame.pose(marker.marker_space, space)
     puts "#{marker.payload_string} at #{pose.position}" if pose
+  end
+end
+```
+
+### Composition Layers
+
+The browser draws layers directly, so text and images on them stay sharper than in the scene.
+Layers replace the `base_layer` that `RenderingHelper` sets up:
+
+```ruby
+session = system.request_session("immersive-vr", required_features: ["layers"])
+space = session.request_reference_space("local")
+
+binding = WebXR::WebGLBinding.new(session, gl)
+scene = binding.create_projection_layer
+# A panel of 1 x 0.5 m, 1 m in front of the user
+panel = binding.create_quad_layer(
+  space: space, transform: WebXR::RigidTransform.new(position: { z: -1 }),
+  width: 1.0, height: 0.5, view_pixel_width: 1024, view_pixel_height: 512
+)
+session.update_render_state(layers: [scene, panel])
+
+framebuffer = gl.createFramebuffer
+render_to = lambda do |image|
+  gl.bindFramebuffer(gl[:FRAMEBUFFER], framebuffer)
+  gl.framebufferTexture2D(gl[:FRAMEBUFFER], gl[:COLOR_ATTACHMENT0], gl[:TEXTURE_2D], image.color_texture, 0)
+  gl.viewport(*image.viewport.to_a)
+end
+
+session.each_frame do |time, frame|
+  render_to.call(binding.sub_image(panel, frame))
+  # Draw the panel
+
+  frame.viewer_pose(space)&.views&.each do |view|
+    render_to.call(binding.view_sub_image(scene, view))
+    # Draw your scene for this view
   end
 end
 ```

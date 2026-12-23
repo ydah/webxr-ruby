@@ -103,6 +103,9 @@ session.on(:select) do |event|
   puts &quot;Select from #{source.handedness} controller&quot;
 end
 </code></pre>
+<p>Controllers can vibrate:</p>
+<pre><code class="language-ruby">source.gamepad&amp;.haptic_actuators&amp;.first&amp;.pulse(0.5, 100) # half strength for 100 ms
+</code></pre>
 <h3 id="usage-4">Hand Tracking</h3>
 <pre><code class="language-ruby">input = WebXR::Helpers::InputHelper.new(session, space)
 
@@ -132,7 +135,22 @@ session.each_frame do |time, frame|
   end
 end
 </code></pre>
-<h3 id="usage-6">Marker Tracking</h3>
+<h3 id="usage-6">Anchors</h3>
+<p>An anchor stays in place in the real world while the device refines its tracking. Request the <code>&quot;anchors&quot;</code> feature as well to create one from a hit test result:</p>
+<pre><code class="language-ruby">anchor = nil
+
+session.on(:select) do |event|
+  hit = event.frame.hit_test_results(hit_test_source).first
+  anchor = hit.create_anchor if hit
+end
+
+session.each_frame do |time, frame|
+  pose = anchor &amp;&amp; frame.pose(anchor.anchor_space, space)
+  # Draw the object at pose.position
+end
+</code></pre>
+<p>On browsers that support it, <code>uuid = anchor.request_persistent_handle</code> keeps the anchor for later sessions, which get it back with <code>session.restore_persistent_anchor(uuid)</code>.</p>
+<h3 id="usage-7">Marker Tracking</h3>
 <pre><code class="language-ruby">session = system.request_session(&quot;immersive-ar&quot;, required_features: [&quot;marker-tracking&quot;])
 session.resume_marker_tracking
 
@@ -144,7 +162,38 @@ session.each_frame do |time, frame|
   end
 end
 </code></pre>
-<h3 id="usage-7">Transforms</h3>
+<h3 id="usage-8">Composition Layers</h3>
+<p>The browser draws layers directly, so text and images on them stay sharper than in the scene. Layers replace the <code>base_layer</code> that <code>RenderingHelper</code> sets up:</p>
+<pre><code class="language-ruby">session = system.request_session(&quot;immersive-vr&quot;, required_features: [&quot;layers&quot;])
+space = session.request_reference_space(&quot;local&quot;)
+
+binding = WebXR::WebGLBinding.new(session, gl)
+scene = binding.create_projection_layer
+# A panel of 1 x 0.5 m, 1 m in front of the user
+panel = binding.create_quad_layer(
+  space: space, transform: WebXR::RigidTransform.new(position: { z: -1 }),
+  width: 1.0, height: 0.5, view_pixel_width: 1024, view_pixel_height: 512
+)
+session.update_render_state(layers: [scene, panel])
+
+framebuffer = gl.createFramebuffer
+render_to = lambda do |image|
+  gl.bindFramebuffer(gl[:FRAMEBUFFER], framebuffer)
+  gl.framebufferTexture2D(gl[:FRAMEBUFFER], gl[:COLOR_ATTACHMENT0], gl[:TEXTURE_2D], image.color_texture, 0)
+  gl.viewport(*image.viewport.to_a)
+end
+
+session.each_frame do |time, frame|
+  render_to.call(binding.sub_image(panel, frame))
+  # Draw the panel
+
+  frame.viewer_pose(space)&amp;.views&amp;.each do |view|
+    render_to.call(binding.view_sub_image(scene, view))
+    # Draw your scene for this view
+  end
+end
+</code></pre>
+<h3 id="usage-9">Transforms</h3>
 <pre><code class="language-ruby">offset = WebXR::RigidTransform.new(position: { z: -1 })
 
 in_front = pose.transform * offset             # 1 m in front of the pose
@@ -152,9 +201,9 @@ in_front.position                              # =&gt; { x: ..., y: ..., z: ...,
 pose.transform.transform_point(x: 0, y: 0, z: -1)
 pose.transform.forward                         # unit vector the pose is facing
 </code></pre>
-<h3 id="usage-8">Errors</h3>
+<h3 id="usage-10">Errors</h3>
 <p>Errors thrown by the browser are raised as <code>WebXR::NotSupportedError</code>, <code>WebXR::NotAllowedError</code>, <code>WebXR::SecurityError</code>, <code>WebXR::InvalidStateError</code>, or their superclass <code>WebXR::Error</code>. An exception that escapes a block called by the browser is logged to the browser console.</p>
-<h3 id="usage-9">Performance</h3>
+<h3 id="usage-11">Performance</h3>
 <p>Every property read crosses the Ruby/JavaScript boundary, so avoid it in the render loop where you can:</p>
 <ul>
 <li>Pass matrices to WebGL without copying them to Ruby: <code>gl.uniformMatrix4fv(location, false, view.js_projection_matrix)</code>, and likewise <code>view.js_view_matrix</code> and <code>transform.js_matrix</code>.</li>
