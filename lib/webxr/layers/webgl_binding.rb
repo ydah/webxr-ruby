@@ -2,6 +2,12 @@
 
 module WebXR
   # XRWebGLBinding - Provides advanced WebGL layer functionality
+  #
+  # Options are the members of the init dictionaries of the specification in snake_case. All layers but
+  # projection layers need space, view_pixel_width and view_pixel_height, and accept texture_type ("texture"),
+  # color_format (RGBA), depth_format, mip_levels (1), layout ("mono"), is_static (false) and
+  # clear_on_access (true). Defaults are in parentheses.
+  # @see https://www.w3.org/TR/webxrlayers-1/
   class WebGLBinding < JSWrapper
     # @param session [Session] The XR session
     # @param context [JS::Object] The WebGL2 rendering context
@@ -25,30 +31,38 @@ module WebXR
     alias hdr_supported? uses_depth_values?
 
     # Create a projection layer.
+    # @param options [Hash] texture_type ("texture"), color_format (RGBA), depth_format (DEPTH_COMPONENT),
+    #   scale_factor (1.0) and clear_on_access (true)
     # @return [ProjectionLayer]
     def create_projection_layer(**options)
       ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)))
     end
 
     # Create a quad layer.
+    # @param options [Hash] The common options, and transform, width (1.0) and height (1.0) in meters
     # @return [QuadLayer]
     def create_quad_layer(**options)
       QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)))
     end
 
     # Create a cylinder layer.
+    # @param options [Hash] The common options, and transform, radius (2.0) in meters,
+    #   central_angle (0.78539) in radians and aspect_ratio (2.0)
     # @return [CylinderLayer]
     def create_cylinder_layer(**options)
       CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)))
     end
 
     # Create an equirectangular layer.
+    # @param options [Hash] The common options, and transform, radius (0, infinitely far away) in meters,
+    #   and central_horizontal_angle (6.28318), upper_vertical_angle (1.570795) and lower_vertical_angle (-1.570795) in radians
     # @return [EquirectLayer]
     def create_equirect_layer(**options)
       EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)))
     end
 
     # Create a cube layer.
+    # @param options [Hash] The common options, and orientation
     # @return [CubeLayer]
     def create_cube_layer(**options)
       CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)))
