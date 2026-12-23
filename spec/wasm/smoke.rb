@@ -258,6 +258,42 @@ test("requesting each frame with the same block does not retain objects") do
   raise "#{growth} objects retained" if growth > 100
 end
 
+test("ended sessions release their callbacks") do
+  marker = Class.new
+  run_session = proc do
+    session = new_session
+    used_by_app = marker.new
+    frames = 0
+    session.on(:select) { used_by_app }
+    session.each_frame { |_time, _frame| used_by_app && frames += 1 }
+    session.request_animation_frame { |_time, _frame| used_by_app && frames += 1 }
+    sleep_ms(1) until frames >= 2
+    session.on(:end) { used_by_app }
+    session.end_session
+  end
+  10.times(&run_session)
+  sleep_ms(20)
+  GC.start
+  alive = ObjectSpace.each_object(marker).count
+  # The conservative garbage collector may still find a few on the stack
+  raise "#{alive} of 10 sessions are still alive" if alive > 3
+end
+
+test("blocks requested for a single frame are released") do
+  session = new_session
+  marker = Class.new
+  count = 0
+  step = lambda do
+    used_by_app = marker.new
+    session.request_animation_frame { |_time, _frame| used_by_app && (count += 1) < 50 && step.call }
+  end
+  step.call
+  sleep_ms(20) until count == 50
+  GC.start
+  alive = ObjectSpace.each_object(marker).count
+  raise "#{alive} of 50 blocks are still alive" if alive > 5
+end
+
 test("collections yield the same values when left early") do
   sources = new_session.input_sources
   hand = sources.first.hand

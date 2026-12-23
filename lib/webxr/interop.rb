@@ -44,6 +44,9 @@ module WebXR
             this.arguments = args;
             handler();
           };
+        },
+        event(target, type) {
+          return new Promise((resolve) => target.addEventListener(type, resolve, { once: true }));
         }
       }
     JS
@@ -51,6 +54,7 @@ module WebXR
     UNPACK_FORMATS = { Float32Array: "e*", Uint32Array: "V*" }.freeze
 
     @idle_fibers = []
+    @blocks = ObjectSpace::WeakMap.new
     @last_object_id = 0
     @nested = false
 
@@ -118,12 +122,30 @@ module WebXR
 
       # Convert a block to a JS function. The block must call .run to be safe to call from the browser.
       # @return [JS::Object]
-      def function
-        helpers.call(:function, proc do
-          args = helpers[:arguments]
-          yield(*Array.new(args[:length].to_i) { |i| args[i] })
-          nil
-        end)
+      def function(&block)
+        holder = [block]
+        js_function = holder_function(holder)
+        @blocks[js_function] = holder
+        js_function
+      end
+
+      # Let go of the block of a JS function, which does nothing from then on.
+      #
+      # ruby.wasm keeps every Proc that JS has called forever. A block that refers to its own JS
+      # function, e.g. through the session, would not be freed either: no garbage collector sees
+      # the whole cycle between Ruby and JS.
+      # @param js_function [JS::Object, nil] An object returned by .function or .callback
+      # @return [void]
+      def release(js_function)
+        @blocks[js_function]&.clear
+        nil
+      end
+
+      # @param target [JS::Object] EventTarget
+      # @param type [String] The JS event name
+      # @return [JS::Object] Promise of the next event
+      def next_event(target, type)
+        helpers.call(:event, target, type)
       end
 
       # Run a block on behalf of a JS caller.
@@ -149,6 +171,18 @@ module WebXR
       end
 
       private
+
+      # The Proc must not capture the block itself, see .release
+      def holder_function(holder)
+        helpers.call(:function, proc do
+          block = holder.first
+          if block
+            args = helpers[:arguments]
+            block.call(*Array.new(args[:length].to_i) { |i| args[i] })
+          end
+          nil
+        end)
+      end
 
       def helpers
         @helpers ||= JS.eval(HELPERS_SOURCE)

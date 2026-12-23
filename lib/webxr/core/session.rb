@@ -33,8 +33,12 @@ module WebXR
       @mode = mode
       @ended = false
       @animation_frame_id = nil
+      @loop_functions = {}.compare_by_identity
+      @frame_functions = {}.compare_by_identity
+      @pending_frames = Hash.new(0).compare_by_identity
       # Registered outside of #on so that #off(:end) does not remove it
-      js_call(:addEventListener, "end", Interop.callback { @ended = true })
+      @end_function = Interop.callback { finish }
+      js_call(:addEventListener, "end", @end_function)
     end
 
     # Get the current visibility state
@@ -307,9 +311,9 @@ module WebXR
       return nil unless block
 
       # Passing the same block on every frame must not create a JS function each time
-      @frame_function = frame_callback(&block) unless block.equal?(@frame_block)
-      @frame_block = block
-      @animation_frame_id = js_call(:requestAnimationFrame, @frame_function).to_i
+      @frame_functions[block] ||= requested_frame_callback(block)
+      @pending_frames[block] += 1
+      @animation_frame_id = js_call(:requestAnimationFrame, @frame_functions[block]).to_i
     end
 
     # Run a block on every animation frame until the session ends or the returned
@@ -322,13 +326,13 @@ module WebXR
       return nil unless block
 
       animation_loop = AnimationLoop.new(self)
-      js_callback = frame_callback do |time, frame|
-        next unless animation_loop.running?
+      @loop_functions[animation_loop] = frame_callback do |time, frame|
+        next Interop.release(@loop_functions.delete(animation_loop)) unless animation_loop.running?
 
-        js_call(:requestAnimationFrame, js_callback)
+        js_call(:requestAnimationFrame, @loop_functions[animation_loop])
         block.call(time, frame)
       end
-      js_call(:requestAnimationFrame, js_callback)
+      js_call(:requestAnimationFrame, @loop_functions[animation_loop])
       animation_loop
     end
 
@@ -355,7 +359,7 @@ module WebXR
     def wait_until_end
       return if ended?
 
-      js_await(js_new(:Promise, ->(resolve, _reject) { on(:end) { resolve.apply } }))
+      js_await(Interop.next_event(@js, "end"))
       nil
     end
 
@@ -379,10 +383,39 @@ module WebXR
 
     private
 
+    def finish
+      @ended = true
+      # The other handlers of the event run after this one, so they cannot be removed yet
+      @release_function = Interop.callback { release_callbacks }
+      JS.global.call(:setTimeout, @release_function, 0)
+    end
+
+    # Otherwise the callbacks would keep the session and everything they refer to alive forever
+    def release_callbacks
+      remove_all_listeners
+      functions = [@end_function, @release_function, *@loop_functions.values, *@frame_functions.values]
+      functions.each { |function| Interop.release(function) }
+      [@loop_functions, @frame_functions, @pending_frames].each(&:clear)
+    end
+
     def event_name(event)
       raise ArgumentError, "unknown session event: #{event.inspect}" unless EVENTS.include?(event.to_sym)
 
       event.to_s
+    end
+
+    # Releases the block after its last requested frame
+    def requested_frame_callback(block)
+      frame_callback do |time, frame|
+        @pending_frames[block] -= 1
+        block.call(time, frame)
+      ensure
+        unless @pending_frames[block].positive?
+          @pending_frames.delete(block)
+          function = @frame_functions.delete(block)
+          Interop.release(function) if function
+        end
+      end
     end
 
     def frame_callback(&block)

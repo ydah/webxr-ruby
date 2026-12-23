@@ -15,7 +15,8 @@
 - Collections such as `Session#input_sources` and `Frame#detected_planes` no longer leak up to 48 KB per call of
   `first`, `find`, `any?` and similar methods with Ruby 3.4. `InputHelper#right_controller` was affected too, which
   crashed the Ruby VM after several minutes.
-- `Session#request_animation_frame` no longer leaks when passed the same block on every frame.
+- `Session#request_animation_frame` no longer leaks the block and what it refers to.
+- Ended sessions no longer stay in memory together with everything their callbacks refer to.
 - Raise browser errors as the matching `WebXR::Error` subclass from every method, including attribute readers
   and writers, e.g. when reading `Anchor#anchor_space` after `#delete`.
 - Raise `NotSupportedError` naming the missing method or class when the browser lacks a feature, instead of an

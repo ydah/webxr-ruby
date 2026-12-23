@@ -28,9 +28,17 @@ module WebXR
       listeners = listeners_for(event)
       (block ? [block] : listeners.keys).each do |key|
         js_callback = listeners.delete(key)
-        js_call(:removeEventListener, event, js_callback) if js_callback
+        next unless js_callback
+
+        js_call(:removeEventListener, event, js_callback)
+        Interop.release(js_callback)
       end
       nil
+    end
+
+    # @return [void]
+    def remove_all_listeners
+      @listeners&.each_key { |event| remove_listener(event) }
     end
 
     def listeners_for(event)

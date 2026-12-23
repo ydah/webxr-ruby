@@ -464,11 +464,15 @@ module WebXR
             this.arguments = args;
             handler();
           };
+        },
+        event(target, type) {
+          return new Promise((resolve) => target.addEventListener(type, resolve, { once: true }));
         }
       }
     JS
     UNPACK_FORMATS = { Float32Array: "e*", Uint32Array: "V*" }.freeze
     @idle_fibers = []
+    @blocks = ObjectSpace::WeakMap.new
     @last_object_id = 0
     @nested = false
     class << self
@@ -503,12 +507,18 @@ module WebXR
       def callback(&block)
         function { |*args| run { block.call(*args) } }
       end
-      def function
-        helpers.call(:function, proc do
-          args = helpers[:arguments]
-          yield(*Array.new(args[:length].to_i) { |i| args[i] })
-          nil
-        end)
+      def function(&block)
+        holder = [block]
+        js_function = holder_function(holder)
+        @blocks[js_function] = holder
+        js_function
+      end
+      def release(js_function)
+        @blocks[js_function]&.clear
+        nil
+      end
+      def next_event(target, type)
+        helpers.call(:event, target, type)
       end
       def run(&block)
         return run_nested(&block) if nested?
@@ -524,6 +534,16 @@ module WebXR
         nil
       end
       private
+      def holder_function(holder)
+        helpers.call(:function, proc do
+          block = holder.first
+          if block
+            args = helpers[:arguments]
+            block.call(*Array.new(args[:length].to_i) { |i| args[i] })
+          end
+          nil
+        end)
+      end
       def helpers
         @helpers ||= JS.eval(HELPERS_SOURCE)
       end
@@ -570,9 +590,14 @@ module WebXR
       listeners = listeners_for(event)
       (block ? [block] : listeners.keys).each do |key|
         js_callback = listeners.delete(key)
-        js_call(:removeEventListener, event, js_callback) if js_callback
+        next unless js_callback
+        js_call(:removeEventListener, event, js_callback)
+        Interop.release(js_callback)
       end
       nil
+    end
+    def remove_all_listeners
+      @listeners&.each_key { |event| remove_listener(event) }
     end
     def listeners_for(event)
       @listeners ||= {}
@@ -777,7 +802,11 @@ module WebXR
       @mode = mode
       @ended = false
       @animation_frame_id = nil
-      js_call(:addEventListener, "end", Interop.callback { @ended = true })
+      @loop_functions = {}.compare_by_identity
+      @frame_functions = {}.compare_by_identity
+      @pending_frames = Hash.new(0).compare_by_identity
+      @end_function = Interop.callback { finish }
+      js_call(:addEventListener, "end", @end_function)
     end
     def visibility_state
       js_string(:visibilityState)
@@ -915,19 +944,19 @@ module WebXR
     end
     def request_animation_frame(&block)
       return nil unless block
-      @frame_function = frame_callback(&block) unless block.equal?(@frame_block)
-      @frame_block = block
-      @animation_frame_id = js_call(:requestAnimationFrame, @frame_function).to_i
+      @frame_functions[block] ||= requested_frame_callback(block)
+      @pending_frames[block] += 1
+      @animation_frame_id = js_call(:requestAnimationFrame, @frame_functions[block]).to_i
     end
     def each_frame(&block)
       return nil unless block
       animation_loop = AnimationLoop.new(self)
-      js_callback = frame_callback do |time, frame|
-        next unless animation_loop.running?
-        js_call(:requestAnimationFrame, js_callback)
+      @loop_functions[animation_loop] = frame_callback do |time, frame|
+        next Interop.release(@loop_functions.delete(animation_loop)) unless animation_loop.running?
+        js_call(:requestAnimationFrame, @loop_functions[animation_loop])
         block.call(time, frame)
       end
-      js_call(:requestAnimationFrame, js_callback)
+      js_call(:requestAnimationFrame, @loop_functions[animation_loop])
       animation_loop
     end
     def cancel_animation_frame(handle = nil)
@@ -942,7 +971,7 @@ module WebXR
     end
     def wait_until_end
       return if ended?
-      js_await(js_new(:Promise, ->(resolve, _reject) { on(:end) { resolve.apply } }))
+      js_await(Interop.next_event(@js, "end"))
       nil
     end
     def on(event, &block)
@@ -952,9 +981,32 @@ module WebXR
       remove_listener(event_name(event), callback)
     end
     private
+    def finish
+      @ended = true
+      @release_function = Interop.callback { release_callbacks }
+      JS.global.call(:setTimeout, @release_function, 0)
+    end
+    def release_callbacks
+      remove_all_listeners
+      functions = [@end_function, @release_function, *@loop_functions.values, *@frame_functions.values]
+      functions.each { |function| Interop.release(function) }
+      [@loop_functions, @frame_functions, @pending_frames].each(&:clear)
+    end
     def event_name(event)
       raise ArgumentError, "unknown session event: #{event.inspect}" unless EVENTS.include?(event.to_sym)
       event.to_s
+    end
+    def requested_frame_callback(block)
+      frame_callback do |time, frame|
+        @pending_frames[block] -= 1
+        block.call(time, frame)
+      ensure
+        unless @pending_frames[block].positive?
+          @pending_frames.delete(block)
+          function = @frame_functions.delete(block)
+          Interop.release(function) if function
+        end
+      end
     end
     def frame_callback(&block)
       Interop.function do |time, js_frame|
