@@ -9,7 +9,8 @@
   mock used in the specs.
 - `CompositionLayer#on_redraw=` handlers receive a `LayerEvent`, can wait for promises, and no longer abort the
   Ruby VM when they raise.
-- Report exceptions raised in callbacks to the browser console instead of aborting the Ruby VM.
+- Report exceptions raised in callbacks to the browser console instead of aborting the Ruby VM, even if Ruby
+  fails to format them.
 - Raise browser errors as the matching `WebXR::Error` subclass from every method, including attribute readers
   and writers, e.g. when reading `Anchor#anchor_space` after `#delete`.
 - `Session#mode` and `Session#ended?` no longer rely on properties that `XRSession` does not have.

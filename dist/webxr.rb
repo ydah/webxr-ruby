@@ -510,8 +510,13 @@ module WebXR
         yield
         nil
       rescue Exception => e
-        JS.global[:console].call(:error, e.full_message(highlight: false))
+        JS.global[:console].call(:error, describe(e))
         nil
+      end
+      def describe(error)
+        error.full_message(highlight: false)
+      rescue Exception
+        ["#{error.class}: #{error.message}", *error.backtrace].join("\n\tfrom ")
       end
     end
   end

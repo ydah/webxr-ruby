@@ -84,6 +84,15 @@ test("each_frame runs until stopped and yields wrapped frames") do
   assert_equal false, frame.active?
 end
 
+test("exceptions that cannot be formatted are logged") do
+  error_class = Class.new(StandardError) { def detailed_message(...) = raise(LoadError, "cannot load such url") }
+  errors = capture_console_errors do
+    JS.global.setTimeout(WebXR.callback { raise error_class, "original message" }, 0)
+    sleep_ms(5)
+  end
+  assert_equal [true], errors.map { |message| message.match?(/original message\n\tfrom eval_async/) }
+end
+
 test("exceptions in callbacks are logged and do not stop the loop") do
   session = new_session
   count = 0
