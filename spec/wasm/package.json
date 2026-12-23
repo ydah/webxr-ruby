@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node run.mjs smoke.rb && node run.mjs iwer.rb",
+    "test": "node --no-concurrent-recompilation run.mjs smoke.rb && node --no-concurrent-recompilation run.mjs iwer.rb",
     "bench": "node run.mjs benchmark.rb"
   },
   "devDependencies": {
