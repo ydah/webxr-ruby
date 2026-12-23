@@ -22,7 +22,11 @@
 <a class="sub" href="#usage-1">Basic VR Session</a>
 <a class="sub" href="#usage-2">Using Helpers</a>
 <a class="sub" href="#usage-3">Input Handling</a>
-<a class="sub" href="#usage-4">AR with Hit Testing</a>
+<a class="sub" href="#usage-4">Hand Tracking</a>
+<a class="sub" href="#usage-5">AR with Hit Testing</a>
+<a class="sub" href="#usage-6">Transforms</a>
+<a class="sub" href="#usage-7">Errors</a>
+<a class="sub" href="#usage-8">Performance</a>
 <a href="#resources">Resources</a>
 </details></aside>
   <article>
@@ -35,6 +39,7 @@
 <li>WebXR-compatible browser (Chrome, Edge, Firefox, etc.)</li>
 </ul>
 <h2 id="usage">Usage</h2>
+<p>Methods that wait for the browser, such as <code>session_supported?</code> and <code>request_session</code>, need an async context: use <code>&lt;script type=&quot;text/ruby&quot; data-eval=&quot;async&quot;&gt;</code> or <code>vm.evalAsync</code>. Blocks passed to this gem (<code>on</code>, <code>each_frame</code>, ...) can call them too. Browsers only start immersive sessions in response to a user action such as a click.</p>
 <h3 id="usage-1">Basic VR Session</h3>
 <pre><code class="language-ruby">require &quot;webxr&quot;
 
@@ -45,13 +50,13 @@ if WebXR::System.available?
   # Check VR support
   if system.session_supported?(&quot;immersive-vr&quot;)
     # Request VR session
-    session = system.request_session(&quot;immersive-vr&quot;)
+    session = system.request_session(&quot;immersive-vr&quot;, required_features: [&quot;local-floor&quot;])
 
     # Get reference space
     space = session.request_reference_space(&quot;local-floor&quot;)
 
-    # Animation loop
-    session.request_animation_frame do |time, frame|
+    # Animation loop, runs until the session ends
+    session.each_frame do |time, frame|
       pose = frame.viewer_pose(space)
       # Render your scene using pose.views
     end
@@ -64,10 +69,13 @@ end
 # SessionManager for simplified session handling
 manager = WebXR::Helpers::SessionManager.new
 
+# Yields once the session is ready, and returns when it has ended
 manager.start_vr do |session, space|
-  # Automatically handles setup and cleanup
-  session.request_animation_frame do |time, frame|
-    # Your render loop
+  renderer = WebXR::Helpers::RenderingHelper.new(session, gl, space)
+  renderer.setup_layer
+
+  renderer.run_frame_loop(clear_color: [0, 0, 0, 1]) do |time, frame, view, viewport|
+    # Draw your scene for this view
   end
 end
 </code></pre>
@@ -89,22 +97,52 @@ session.on(:select) do |event|
   puts &quot;Select from #{source.handedness} controller&quot;
 end
 </code></pre>
-<h3 id="usage-4">AR with Hit Testing</h3>
+<h3 id="usage-4">Hand Tracking</h3>
+<pre><code class="language-ruby">input = WebXR::Helpers::InputHelper.new(session, space)
+
+session.each_frame do |time, frame|
+  session.input_sources.each do |source|
+    next unless source.hand
+
+    # All 25 joints at once, or nil while the hand is not tracked
+    joints = frame.hand_joints(source.hand, space)
+    joints&amp;.each { |name, joint| puts &quot;#{name}: #{joint.position} (radius #{joint.radius})&quot; }
+
+    puts &quot;Pinch!&quot; if input.pinching?(source, frame)
+  end
+end
+</code></pre>
+<h3 id="usage-5">AR with Hit Testing</h3>
 <pre><code class="language-ruby">session = system.request_session(&quot;immersive-ar&quot;, required_features: [&quot;hit-test&quot;])
 space = session.request_reference_space(&quot;local&quot;)
 viewer_space = session.request_reference_space(&quot;viewer&quot;)
 
 hit_test_source = session.request_hit_test_source(space: viewer_space)
 
-session.request_animation_frame do |time, frame|
-  results = frame.get_hit_test_results(hit_test_source)
-
-  results.each do |result|
-    pose = result.get_pose(space)
-    # Place objects at hit position
+session.each_frame do |time, frame|
+  frame.hit_test_results(hit_test_source).each do |result|
+    pose = result.pose(space)
+    # Place objects at pose.position
   end
 end
 </code></pre>
+<h3 id="usage-6">Transforms</h3>
+<pre><code class="language-ruby">offset = WebXR::RigidTransform.new(position: { z: -1 })
+
+in_front = pose.transform * offset             # 1 m in front of the pose
+in_front.position                              # =&gt; { x: ..., y: ..., z: ..., w: 1.0 }
+pose.transform.transform_point(x: 0, y: 0, z: -1)
+pose.transform.forward                         # unit vector the pose is facing
+</code></pre>
+<h3 id="usage-7">Errors</h3>
+<p>Errors thrown by the browser are raised as <code>WebXR::NotSupportedError</code>, <code>WebXR::NotAllowedError</code>, <code>WebXR::SecurityError</code>, <code>WebXR::InvalidStateError</code>, or their superclass <code>WebXR::Error</code>. An exception that escapes a block called by the browser is logged to the browser console.</p>
+<h3 id="usage-8">Performance</h3>
+<p>Every property read crosses the Ruby/JavaScript boundary, so avoid it in the render loop where you can:</p>
+<ul>
+<li>Pass matrices to WebGL without copying them to Ruby: <code>gl.uniformMatrix4fv(location, false, view.js_projection_matrix)</code>, and likewise <code>view.js_view_matrix</code> and <code>transform.js_matrix</code>.</li>
+<li>Keep hold of poses, views and transforms within a frame. They cache their matrices, but <code>frame.viewer_pose</code> returns a new object each time.</li>
+<li>Use <code>frame.hand_joints</code> instead of calling <code>frame.joint_pose</code> for each joint.</li>
+</ul>
 <h2 id="resources">Resources</h2>
 <ul>
 <li><a href="https://www.w3.org/TR/webxr/">WebXR Device API Specification</a></li>

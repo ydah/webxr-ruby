@@ -43,13 +43,13 @@ if WebXR::System.available?
   # Check VR support
   if system.session_supported?("immersive-vr")
     # Request VR session
-    session = system.request_session("immersive-vr")
+    session = system.request_session("immersive-vr", required_features: ["local-floor"])
 
     # Get reference space
     space = session.request_reference_space("local-floor")
 
     # Animation loop
-    session.request_animation_frame do |time, frame|
+    session.each_frame do |time, frame|
       pose = frame.viewer_pose(space)
       # Render your scene using pose.views
     end
