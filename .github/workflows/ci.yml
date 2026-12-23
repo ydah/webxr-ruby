@@ -50,3 +50,9 @@ jobs:
         run: npm ci
       - name: Run tests in ruby.wasm
         run: npm test
+      - name: Install the latest ruby.wasm
+        run: >-
+          npm install --no-save @ruby/wasm-wasi@2.10.1
+          @ruby/3.4-wasm-wasi@npm:@ruby/4.0-wasm-wasi@2.10.1
+      - name: Run tests in the latest ruby.wasm
+        run: npm test
