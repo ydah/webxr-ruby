@@ -100,12 +100,16 @@ module WebXR
     def on_redraw=(callback)
       callback = Interop.callback(&callback << LayerEvent.method(:new)) if Proc === callback
       js_set(:onredraw, callback)
+      Interop.release(@redraw_function)
+      @redraw_function = callback
     end
 
-    # Destroy the layer.
+    # Destroy the layer and remove its redraw handlers.
     # @return [void]
     def destroy
       js_call(:destroy)
+      off_redraw
+      self.on_redraw = nil
     end
   end
 end

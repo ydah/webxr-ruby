@@ -203,9 +203,9 @@ module WebXR
 
       case type
       when ReferenceSpaceType::BOUNDED_FLOOR
-        BoundedReferenceSpace.new(js_space)
+        BoundedReferenceSpace.new(js_space, self)
       else
-        ReferenceSpace.new(js_space)
+        ReferenceSpace.new(js_space, self)
       end
     end
 

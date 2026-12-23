@@ -23,6 +23,7 @@ module WebXR
         return if root.nil? || callback.nil?
 
         root.call(:removeEventListener, "beforexrselect", callback)
+        Interop.release(callback)
       end
     end
   end

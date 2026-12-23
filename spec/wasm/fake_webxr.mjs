@@ -334,6 +334,8 @@ const float = (value) => {
 const nullable = (convert) => (value) => (value == null ? null : convert(value));
 
 class XRCompositionLayer extends EventTarget {
+  destroy() {}
+
   constructor(init, defaults = {}) {
     super();
     Object.assign(this, { layout: "mono", opacity: 1, blendTextureSourceAlpha: false }, defaults, init);

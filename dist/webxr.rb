@@ -901,9 +901,9 @@ module WebXR
       js_space = js_await(js_call(:requestReferenceSpace, type))
       case type
       when ReferenceSpaceType::BOUNDED_FLOOR
-        BoundedReferenceSpace.new(js_space)
+        BoundedReferenceSpace.new(js_space, self)
       else
-        ReferenceSpace.new(js_space)
+        ReferenceSpace.new(js_space, self)
       end
     end
     def request_hit_test_source(space:, entity_types: nil, offset_ray: nil)
@@ -1226,13 +1226,19 @@ end
 module WebXR
   class ReferenceSpace < Space
     include EventTarget
+    def initialize(js_space, session = nil)
+      super(js_space)
+      @session = session
+    end
     def type
       "reference-space"
     end
     def with_origin_offset(origin_offset)
-      self.class.new(js_call(:getOffsetReferenceSpace, origin_offset))
+      self.class.new(js_call(:getOffsetReferenceSpace, origin_offset), @session)
     end
     def on_reset(&block)
+      @remove_handlers ||= proc { off_reset }
+      @session&.on(:end, &@remove_handlers)
       add_listener("reset", block) { |js_event| ReferenceSpaceEvent.new(js_event) }
     end
     def off_reset(callback = nil)
@@ -1242,9 +1248,6 @@ module WebXR
 end
 module WebXR
   class BoundedReferenceSpace < ReferenceSpace
-    def initialize(js_bounded_space)
-      super(js_bounded_space)
-    end
     def type
       "bounded-reference-space"
     end
@@ -1852,9 +1855,13 @@ module WebXR
     def on_redraw=(callback)
       callback = Interop.callback(&callback << LayerEvent.method(:new)) if Proc === callback
       js_set(:onredraw, callback)
+      Interop.release(@redraw_function)
+      @redraw_function = callback
     end
     def destroy
       js_call(:destroy)
+      off_redraw
+      self.on_redraw = nil
     end
   end
 end
@@ -2369,6 +2376,7 @@ module WebXR
       def remove_before_xr_select(root, callback)
         return if root.nil? || callback.nil?
         root.call(:removeEventListener, "beforexrselect", callback)
+        Interop.release(callback)
       end
     end
   end

@@ -279,6 +279,36 @@ test("ended sessions release their callbacks") do
   raise "#{alive} of 10 sessions are still alive" if alive > 3
 end
 
+test("spaces and layers release their handlers") do
+  marker = Class.new
+  calls = 0
+  fire = lambda do |target, event|
+    JS.eval("return (target, event) => setTimeout(() => target.dispatchEvent(new Event(event)), 0)").apply(target.js, event)
+  end
+  run_session = proc do
+    session = new_session(required_features: ["layers"])
+    used_by_app = marker.new
+    space = session.request_reference_space("local")
+    offset = space.with_origin_offset(WebXR::RigidTransform.new(position: { y: 1 }))
+    layer = WebXR::WebGLBinding.new(session, JS.eval("return {}"))
+                 .create_quad_layer(space:, view_pixel_width: 1, view_pixel_height: 1)
+    before = calls
+    [space, offset].each { |target| target.on_reset { used_by_app && calls += 1 } }
+    layer.on_redraw { used_by_app && calls += 1 }
+    layer.on_redraw = proc { used_by_app }
+    [space, offset].each { |target| fire.call(target, "reset") }
+    fire.call(layer, "redraw")
+    wait_until { calls == before + 3 }
+    layer.destroy
+    session.end_session
+  end
+  10.times(&run_session)
+  sleep_ms(20)
+  GC.start
+  alive = ObjectSpace.each_object(marker).count
+  raise "#{alive} of 10 sessions are still alive" if alive > 3
+end
+
 test("blocks requested for a single frame are released") do
   session = new_session
   marker = Class.new

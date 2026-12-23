@@ -4,11 +4,6 @@ module WebXR
   # XRBoundedReferenceSpace - A reference space with defined boundaries
   # Used for room-scale VR where the user has defined play area boundaries
   class BoundedReferenceSpace < ReferenceSpace
-    # @param js_bounded_space [JS::Object] The XRBoundedReferenceSpace JavaScript object
-    def initialize(js_bounded_space)
-      super(js_bounded_space)
-    end
-
     # Get the space type
     # @return [String]
     def type
