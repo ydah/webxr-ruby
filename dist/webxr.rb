@@ -1791,8 +1791,9 @@ module WebXR
 end
 module WebXR
   class Layer < JSWrapper
-    def initialize(js_layer)
+    def initialize(js_layer, session = nil)
       super(js_layer)
+      @session = session
     end
     def self.wrap(js_layer)
       return nil if js_layer.nil?
@@ -1867,12 +1868,14 @@ module WebXR
       js_bool(:needsRedraw)
     end
     def on_redraw(&block)
+      remove_listeners_with(@session)
       add_listener("redraw", block) { |js_event| LayerEvent.new(js_event) }
     end
     def off_redraw(callback = nil)
       remove_listener("redraw", callback)
     end
     def on_redraw=(callback)
+      remove_listeners_with(@session) if callback
       callback = Interop.callback(&callback << LayerEvent.method(:new)) if Proc === callback
       js_set(:onredraw, callback)
       Interop.release(@redraw_function)
@@ -1880,7 +1883,12 @@ module WebXR
     end
     def destroy
       js_call(:destroy)
-      off_redraw
+      remove_all_listeners
+      @session.off(:end, @remove_listeners) if @remove_listeners && @session
+    end
+    private
+    def remove_all_listeners
+      super
       self.on_redraw = nil
     end
   end
@@ -2089,6 +2097,7 @@ module WebXR
   class WebGLBinding < JSWrapper
     def initialize(session, context)
       super(js_new(:XRWebGLBinding, session, context))
+      @session = session
       @context = context
     end
     def native_projection_scale_factor
@@ -2099,19 +2108,19 @@ module WebXR
     end
     alias hdr_supported? uses_depth_values?
     def create_projection_layer(**options)
-      ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)))
+      ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)), @session)
     end
     def create_quad_layer(**options)
-      QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)))
+      QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)), @session)
     end
     def create_cylinder_layer(**options)
-      CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)))
+      CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)), @session)
     end
     def create_equirect_layer(**options)
-      EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)))
+      EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)), @session)
     end
     def create_cube_layer(**options)
-      CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)))
+      CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)), @session)
     end
     def sub_image(layer, frame, eye = Eye::NONE)
       js_subimage = js_call(:getSubImage, layer.js, frame.js, eye)
@@ -2185,18 +2194,19 @@ module WebXR
   class MediaBinding < JSWrapper
     def initialize(session)
       super(js_new(:XRMediaBinding, session))
+      @session = session
     end
     def create_quad_layer(media, **options)
-      QuadLayer.new(js_call(:createQuadLayer, media, to_js_object(options)))
+      QuadLayer.new(js_call(:createQuadLayer, media, to_js_object(options)), @session)
     end
     def create_cylinder_layer(media, **options)
-      CylinderLayer.new(js_call(:createCylinderLayer, media, to_js_object(options)))
+      CylinderLayer.new(js_call(:createCylinderLayer, media, to_js_object(options)), @session)
     end
     def create_equirect_layer(media, **options)
-      EquirectLayer.new(js_call(:createEquirectLayer, media, to_js_object(options)))
+      EquirectLayer.new(js_call(:createEquirectLayer, media, to_js_object(options)), @session)
     end
     def create_fisheye_layer(media, lens:, **options)
-      FisheyeLayer.new(js_call(:createFisheyeLayer, media, to_js_object(lens:, **options)))
+      FisheyeLayer.new(js_call(:createFisheyeLayer, media, to_js_object(lens:, **options)), @session)
     end
   end
 end
@@ -2204,6 +2214,7 @@ module WebXR
   class GPUBinding < JSWrapper
     def initialize(session, device)
       super(js_new(:XRGPUBinding, session, device))
+      @session = session
       @device = device
     end
     def native_projection_scale_factor
@@ -2213,19 +2224,19 @@ module WebXR
       js_bool(:usesDepthValues)
     end
     def create_projection_layer(**options)
-      ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)))
+      ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)), @session)
     end
     def create_quad_layer(**options)
-      QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)))
+      QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)), @session)
     end
     def create_cylinder_layer(**options)
-      CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)))
+      CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)), @session)
     end
     def create_equirect_layer(**options)
-      EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)))
+      EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)), @session)
     end
     def create_cube_layer(**options)
-      CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)))
+      CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)), @session)
     end
     def sub_image(layer, frame, eye = Eye::NONE)
       GPUSubImage.new(js_call(:getSubImage, layer.js, frame.js, eye))

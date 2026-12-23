@@ -4,8 +4,10 @@ module WebXR
   # XRLayer - Base class for XR rendering layers
   class Layer < JSWrapper
     # @param js_layer [JS::Object] The XRLayer JavaScript object
-    def initialize(js_layer)
+    # @param session [Session, nil] The session, whose end removes the redraw handlers
+    def initialize(js_layer, session = nil)
       super(js_layer)
+      @session = session
     end
 
     # Wrap a JS layer object in the appropriate Ruby class

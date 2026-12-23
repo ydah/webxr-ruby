@@ -302,7 +302,6 @@ test("spaces, light probes and layers release their handlers") do
     fire.call(layer, "redraw")
     fire.call(probe, "reflectionchange")
     wait_until { calls == before + 4 }
-    layer.destroy
     session.end_session
   end
   10.times(&run_session)
@@ -310,6 +309,25 @@ test("spaces, light probes and layers release their handlers") do
   GC.start
   alive = ObjectSpace.each_object(marker).count
   raise "#{alive} of 10 sessions are still alive" if alive > 3
+end
+
+test("destroyed layers are released before the session ends") do
+  session = new_session(required_features: ["layers"])
+  space = session.request_reference_space("local")
+  binding = WebXR::WebGLBinding.new(session, JS.eval("return {}"))
+  use_layer = proc do
+    layer = binding.create_quad_layer(space:, view_pixel_width: 1, view_pixel_height: 1)
+    layer.on_redraw { layer }
+    layer.on_redraw = proc { layer }
+    layer.destroy
+  end
+  GC.start
+  before = ObjectSpace.each_object(WebXR::QuadLayer).count
+  20.times(&use_layer)
+  GC.start
+  alive = ObjectSpace.each_object(WebXR::QuadLayer).count - before
+  session.end_session
+  raise "#{alive} of 20 layers are still alive" if alive > 3
 end
 
 test("blocks requested for a single frame are released") do

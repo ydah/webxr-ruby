@@ -13,6 +13,7 @@ module WebXR
     # @param context [JS::Object] The WebGL2 rendering context
     def initialize(session, context)
       super(js_new(:XRWebGLBinding, session, context))
+      @session = session
       @context = context
     end
 
@@ -35,14 +36,14 @@ module WebXR
     #   scale_factor (1.0) and clear_on_access (true)
     # @return [ProjectionLayer]
     def create_projection_layer(**options)
-      ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)))
+      ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)), @session)
     end
 
     # Create a quad layer.
     # @param options [Hash] The common options, and transform, width (1.0) and height (1.0) in meters
     # @return [QuadLayer]
     def create_quad_layer(**options)
-      QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)))
+      QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)), @session)
     end
 
     # Create a cylinder layer.
@@ -50,7 +51,7 @@ module WebXR
     #   central_angle (0.78539) in radians and aspect_ratio (2.0)
     # @return [CylinderLayer]
     def create_cylinder_layer(**options)
-      CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)))
+      CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)), @session)
     end
 
     # Create an equirectangular layer.
@@ -59,14 +60,14 @@ module WebXR
     #   lower_vertical_angle (-1.570795) in radians
     # @return [EquirectLayer]
     def create_equirect_layer(**options)
-      EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)))
+      EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)), @session)
     end
 
     # Create a cube layer.
     # @param options [Hash] The common options, and orientation
     # @return [CubeLayer]
     def create_cube_layer(**options)
-      CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)))
+      CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)), @session)
     end
 
     # Get a sub-image for a layer

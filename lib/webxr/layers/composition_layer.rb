@@ -84,6 +84,7 @@ module WebXR
     # @yield [LayerEvent]
     # @return [Proc, nil]
     def on_redraw(&block)
+      remove_listeners_with(@session)
       add_listener("redraw", block) { |js_event| LayerEvent.new(js_event) }
     end
 
@@ -98,6 +99,7 @@ module WebXR
     # @param callback [Proc, JS::Object, nil] A Proc receives a LayerEvent
     # @return [void]
     def on_redraw=(callback)
+      remove_listeners_with(@session) if callback
       callback = Interop.callback(&callback << LayerEvent.method(:new)) if Proc === callback
       js_set(:onredraw, callback)
       Interop.release(@redraw_function)
@@ -108,7 +110,14 @@ module WebXR
     # @return [void]
     def destroy
       js_call(:destroy)
-      off_redraw
+      remove_all_listeners
+      @session.off(:end, @remove_listeners) if @remove_listeners && @session
+    end
+
+    private
+
+    def remove_all_listeners
+      super
       self.on_redraw = nil
     end
   end

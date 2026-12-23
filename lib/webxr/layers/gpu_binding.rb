@@ -12,6 +12,7 @@ module WebXR
     # @param device [JS::Object] GPUDevice
     def initialize(session, device)
       super(js_new(:XRGPUBinding, session, device))
+      @session = session
       @device = device
     end
 
@@ -29,20 +30,20 @@ module WebXR
     #   texture_usage (RENDER_ATTACHMENT) and scale_factor (1.0)
     # @return [ProjectionLayer]
     def create_projection_layer(**options)
-      ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)))
+      ProjectionLayer.new(js_call(:createProjectionLayer, to_js_object(options)), @session)
     end
 
     # @param options [Hash] The common options, and transform, width (1.0) and height (1.0) in meters
     # @return [QuadLayer]
     def create_quad_layer(**options)
-      QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)))
+      QuadLayer.new(js_call(:createQuadLayer, to_js_object(options)), @session)
     end
 
     # @param options [Hash] The common options, and transform, radius (2.0) in meters,
     #   central_angle (0.78539) in radians and aspect_ratio (2.0)
     # @return [CylinderLayer]
     def create_cylinder_layer(**options)
-      CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)))
+      CylinderLayer.new(js_call(:createCylinderLayer, to_js_object(options)), @session)
     end
 
     # @param options [Hash] The common options, and transform, radius (0, infinitely far away) in meters,
@@ -50,13 +51,13 @@ module WebXR
     #   lower_vertical_angle (-1.570795) in radians
     # @return [EquirectLayer]
     def create_equirect_layer(**options)
-      EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)))
+      EquirectLayer.new(js_call(:createEquirectLayer, to_js_object(options)), @session)
     end
 
     # @param options [Hash] The common options, and orientation
     # @return [CubeLayer]
     def create_cube_layer(**options)
-      CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)))
+      CubeLayer.new(js_call(:createCubeLayer, to_js_object(options)), @session)
     end
 
     # @return [GPUSubImage]
