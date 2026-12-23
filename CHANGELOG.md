@@ -56,6 +56,7 @@
 - Matrices, positions and orientations are cached and frozen.
 - Typed arrays are copied to Ruby in bulk.
 - `RigidTransform.new` and `RigidTransform#*` make a single JS call.
+- Event handlers and frame callbacks start about twice as fast.
 
 ## 0.1.0 - 2026-01-03
 
