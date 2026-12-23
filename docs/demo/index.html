@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo | webxr</title>
+  <meta name="description" content="Run the Ruby examples of webxr on a headset.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    #start { padding: 1rem 2rem; font: inherit; font-size: 1.25rem; }
+    #log { min-height: 10rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">webxr</a>
+    <a href="../reference/">Reference Guide</a><a href="https://github.com/ydah/webxr-ruby">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main>
+  <h1>Demo</h1>
+  <p>Open this page in the browser of a headset, or of a phone for AR. The code is in
+    <a href="https://github.com/ydah/webxr-ruby/tree/main/examples">examples</a>.</p>
+  <p>
+    <a href="?example=cubes">cubes</a> ·
+    <a href="?example=controller_input">controller_input</a> ·
+    <a href="?example=hand_tracking">hand_tracking</a> ·
+    <a href="?example=ar_hit_test">ar_hit_test</a>
+  </p>
+  <button id="start" disabled>Loading Ruby...</button>
+  <pre id="log" role="log" tabindex="0"></pre>
+  <canvas id="xr-canvas" hidden></canvas>
+</main>
+<script>
+  // Headsets have no developer tools at hand, so errors are shown on the page as well
+  const log = document.getElementById("log");
+  const consoleError = console.error;
+  console.error = (...args) => { consoleError(...args); log.append(args.join(" "), "\n"); };
+  addEventListener("error", (event) => log.append(event.message, "\n"));
+  addEventListener("unhandledrejection", (event) => log.append(String(event.reason), "\n"));
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@ruby/3.4-wasm-wasi@2.8.1/dist/browser.script.iife.js"></script>
+<script type="text/ruby" src="https://raw.githubusercontent.com/ydah/webxr-ruby/main/dist/webxr.rb"></script>
+<script type="text/ruby" data-eval="async">
+  require "webxr"
+
+  document = JS.global[:document]
+  log = document.getElementById("log")
+  $stdout = Object.new.tap do |output|
+    output.define_singleton_method(:write) do |*texts|
+      texts.each { |text| log.append(text.to_s) }
+      texts.sum { |text| text.to_s.bytesize }
+    end
+  end
+
+  puts JS.global[:navigator][:userAgent]
+  %w[immersive-vr immersive-ar].each do |mode|
+    puts "#{mode}: #{WebXR.available? && WebXR.system.session_supported?(mode) ? "supported" : "not supported"}"
+  end
+
+  name = JS.global[:URLSearchParams].new(JS.global[:location][:search]).get("example")
+  name = name == nil ? "cubes" : name.to_s.delete("^a-z_")
+  response = JS.global.fetch("https://raw.githubusercontent.com/ydah/webxr-ruby/main/examples/#{name}.rb").await
+  raise "#{name}.rb not found" unless response[:ok] == true
+
+  source = response.text.await.to_s
+
+  # Browsers only start immersive sessions in response to a user action
+  button = document.getElementById("start")
+  button[:textContent] = "Run #{name}.rb"
+  button[:disabled] = false
+  button.addEventListener("click", WebXR.callback do
+    eval(source, TOPLEVEL_BINDING.dup, "#{name}.rb")
+  rescue WebXR::Error => e
+    puts "#{e.class}: #{e.message}"
+  end)
+</script>
+</body>
+</html>

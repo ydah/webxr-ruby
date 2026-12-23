@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://ydah.github.io/webxr-ruby/">Website</a> · <a href="https://ydah.github.io/webxr-ruby/reference/">Reference Guide</a> · <a href="#installation">Installation</a> · <a href="#usage">Usage</a>
+  <a href="https://ydah.github.io/webxr-ruby/">Website</a> · <a href="https://ydah.github.io/webxr-ruby/demo/">Demo</a> · <a href="https://ydah.github.io/webxr-ruby/reference/">Reference Guide</a> · <a href="#installation">Installation</a> · <a href="#usage">Usage</a>
 </p>
 
 WebXR Device API bindings for Ruby. Build VR/AR applications in Ruby using [ruby.wasm](https://github.com/ruby/ruby.wasm).
