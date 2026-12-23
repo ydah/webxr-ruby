@@ -65,6 +65,25 @@ test("controllers") do
   end
 end
 
+test("replacing the reference space of the helpers moves the user") do
+  with_session("immersive-vr") do |session, space|
+    renderer = WebXR::Helpers::RenderingHelper.new(session, fake_gl, space)
+    renderer.setup_layer
+    input = WebXR::Helpers::InputHelper.new(session, space)
+    positions = nil
+    renderer.run_frame_loop do |_time, frame, view, _viewport|
+      source = input.right_controller
+      positions = [view.transform.position[:z], input.pose_for(source, frame).position[:z]] if source
+    end
+    wait_until { positions }
+    before = positions
+    offset = WebXR::RigidTransform.new(position: { z: 2 })
+    renderer.reference_space = input.reference_space = space.with_origin_offset(offset)
+    wait_until { positions != before }
+    assert_equal [-2.0, -2.0], positions.zip(before).map { |after, previous| (after - previous).round(3) }
+  end
+end
+
 test("button presses are reported once") do
   controller = DEVICE[:controllers][:right]
   controller.updateButtonValue("a-button", 1)

@@ -3037,7 +3037,7 @@ module WebXR
     class RenderingHelper
       attr_reader :layer
       attr_reader :session
-      attr_reader :reference_space
+      attr_accessor :reference_space
       def initialize(session, gl_context, reference_space)
         @session = session
         @gl = gl_context
@@ -3087,7 +3087,7 @@ module WebXR
   module Helpers
     class InputHelper
       attr_reader :session
-      attr_reader :reference_space
+      attr_accessor :reference_space
       def initialize(session, reference_space)
         @session = session
         @reference_space = reference_space

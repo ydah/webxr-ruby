@@ -165,6 +165,29 @@ Controllers can vibrate:
 source.gamepad&.haptic_actuators&.first&.pulse(0.5, 100) # half strength for 100 ms
 ```
 
+Move the user with the thumbstick by shifting the reference space:
+
+```ruby
+player = { x: 0.0, z: 0.0 }
+last_time = nil
+
+session.each_frame do |time, frame|
+  seconds = (time - (last_time || time)) / 1000
+  last_time = time
+  gamepad = input.left_controller&.gamepad
+  forward = frame.viewer_pose(space)&.transform&.forward
+  next unless gamepad && forward
+
+  # 2 m per second. Pushing the thumbstick forward yields a negative Y
+  x, y = [gamepad.thumbstick_x, gamepad.thumbstick_y].map { |value| value * 2 * seconds }
+  player = { x: player[:x] - (forward[:z] * x) - (forward[:x] * y), z: player[:z] + (forward[:x] * x) - (forward[:z] * y) }
+
+  # The space moves in the opposite direction of the user
+  offset = WebXR::RigidTransform.new(position: player.transform_values(&:-@))
+  renderer.reference_space = input.reference_space = space.with_origin_offset(offset)
+end
+```
+
 ### Hand Tracking
 
 ```ruby

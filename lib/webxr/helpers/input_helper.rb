@@ -7,8 +7,8 @@ module WebXR
       # @return [Session] The XR session
       attr_reader :session
 
-      # @return [ReferenceSpace] The reference space
-      attr_reader :reference_space
+      # @return [ReferenceSpace] The reference space, which can be replaced to move the user
+      attr_accessor :reference_space
 
       # @param session [Session] The XR session
       # @param reference_space [ReferenceSpace] The reference space for pose calculations
