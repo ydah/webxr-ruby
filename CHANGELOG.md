@@ -25,6 +25,7 @@
   obscure `TypeError`.
 - The error for using an expired frame says that waiting for the browser ends the frame.
 - `InputSourceEvent#frame` is no longer reported as active after the event, nor as an animation frame.
+- `Session#image_trackability` works in Chromium, which names the method differently from the specification.
 - `SessionManager` says so when WebXR is missing because the page was not loaded over HTTPS.
 - `Session#mode` and `Session#ended?` no longer rely on properties that `XRSession` does not have.
 - `Session#render_state` no longer returns stale values after `#update_render_state`.

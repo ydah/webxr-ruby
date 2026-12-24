@@ -275,7 +275,9 @@ module WebXR
     # Get image trackability for the session's tracked images.
     # @return [Array<String>]
     def image_trackability
-      js_values = js_await(js_call(:getImageTrackability))
+      # Chromium implements an earlier draft, which named the method differently
+      method = js_prop(:getTrackedImageScores) ? :getTrackedImageScores : :getImageTrackability
+      js_values = js_await(js_call(method))
       js_array_to_a(js_values).map(&:to_s)
     end
     alias get_image_trackability image_trackability

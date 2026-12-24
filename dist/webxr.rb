@@ -947,7 +947,8 @@ module WebXR
       Lighting::Probe.new(js_probe, self)
     end
     def image_trackability
-      js_values = js_await(js_call(:getImageTrackability))
+      method = js_prop(:getTrackedImageScores) ? :getTrackedImageScores : :getImageTrackability
+      js_values = js_await(js_call(method))
       js_array_to_a(js_values).map(&:to_s)
     end
     alias get_image_trackability image_trackability

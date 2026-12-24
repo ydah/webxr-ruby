@@ -311,6 +311,15 @@ test("spaces, light probes and layers release their handlers") do
   raise "#{alive} of 10 sessions are still alive" if alive > 3
 end
 
+test("image trackability has a different name in Chromium") do
+  %w[getImageTrackability getTrackedImageScores].each do |name|
+    session = WebXR::Session.new(JS.eval("return Object.assign(new EventTarget(), { #{name}: async () => ['trackable', 'untrackable'] })"))
+    assert_equal %w[trackable untrackable], session.image_trackability
+  end
+  error = assert_raises(WebXR::NotSupportedError) { WebXR::Session.new(JS.eval("return new EventTarget()")).image_trackability }
+  assert_equal "getImageTrackability is not supported by this browser", error.message
+end
+
 test("destroyed layers are released before the session ends") do
   session = new_session(required_features: ["layers"])
   space = session.request_reference_space("local")
