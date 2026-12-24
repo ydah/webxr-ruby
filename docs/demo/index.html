@@ -21,8 +21,9 @@
 </header>
 <main>
   <h1>Demo</h1>
-  <p>Open this page in the browser of a headset, or of a phone for AR. The code is in
-    <a href="https://github.com/ydah/webxr-ruby/tree/main/examples">examples</a>.</p>
+  <p>Open this page in the browser of a headset, or in Chrome on an Android phone for AR. On a computer without a
+    headset, install the <a href="https://chromewebstore.google.com/detail/immersive-web-emulator/cgffilbpcibhmcfbgggfhfolhkfbhmik">Immersive Web Emulator</a>
+    extension first. The code is in <a href="https://github.com/ydah/webxr-ruby/tree/main/examples">examples</a>.</p>
   <p>
     <a href="?example=cubes">cubes</a> ·
     <a href="?example=controller_input">controller_input</a> ·
@@ -95,9 +96,12 @@
   end
 
   puts JS.global[:navigator][:userAgent]
+  supported = []
   %w[immersive-vr immersive-ar].each do |mode|
-    puts "#{mode}: #{WebXR.available? && WebXR.system.session_supported?(mode) ? "supported" : "not supported"}"
+    supported << mode if WebXR.available? && WebXR.system.session_supported?(mode)
+    puts "#{mode}: #{supported.include?(mode) ? "supported" : "not supported"}"
   end
+  puts "The examples cannot run here: no headset or AR device was found. See above for what you need." if supported.empty?
 
   name = JS.global[:URLSearchParams].new(JS.global[:location][:search]).get("example")
   name = name == nil ? "cubes" : name.to_s.delete("^a-z_")
