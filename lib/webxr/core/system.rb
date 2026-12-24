@@ -13,8 +13,9 @@ module WebXR
       # @return [System, nil] The XRSystem instance, or nil if WebXR is not available
       def instance
         @instance ||= begin
-          js_xr = Interop.presence(JS.global[:navigator][:xr])
-          js_xr && new(js_xr)
+          # Ruby outside of a browser has no JS
+          js_xr = defined?(JS) && Interop.presence(JS.global[:navigator][:xr])
+          new(js_xr) if js_xr
         end
       end
 

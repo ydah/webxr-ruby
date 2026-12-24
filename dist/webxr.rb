@@ -766,8 +766,8 @@ module WebXR
     class << self
       def instance
         @instance ||= begin
-          js_xr = Interop.presence(JS.global[:navigator][:xr])
-          js_xr && new(js_xr)
+          js_xr = defined?(JS) && Interop.presence(JS.global[:navigator][:xr])
+          new(js_xr) if js_xr
         end
       end
       def available?
@@ -3061,6 +3061,7 @@ module WebXR
       end
       private
       def unavailable_message
+        return "WebXR is only available in a browser, through ruby.wasm" unless defined?(JS)
         return "WebXR is not available: the page must be loaded over HTTPS or from localhost" if JS.global[:isSecureContext] == false
         "WebXR is not available in this browser"
       end

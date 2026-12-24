@@ -19,6 +19,16 @@ RSpec.describe WebXR::System do
         expect(described_class.available?).to be false
       end
     end
+
+    context "when not running in a browser" do
+      before { hide_const("JS") }
+
+      it "returns false" do
+        expect(described_class.available?).to be false
+        expect { WebXR::Helpers::SessionManager.new.start_vr }
+          .to raise_error(WebXR::NotSupportedError, /only available in a browser/)
+      end
+    end
   end
 
   describe ".instance" do

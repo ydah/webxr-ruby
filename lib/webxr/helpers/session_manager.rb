@@ -110,6 +110,7 @@ module WebXR
 
       # Browsers hide WebXR from pages loaded over plain HTTP, e.g. from a computer in the local network
       def unavailable_message
+        return "WebXR is only available in a browser, through ruby.wasm" unless defined?(JS)
         return "WebXR is not available: the page must be loaded over HTTPS or from localhost" if JS.global[:isSecureContext] == false
 
         "WebXR is not available in this browser"
