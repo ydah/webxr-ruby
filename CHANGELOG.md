@@ -24,6 +24,7 @@
 - Raise `NotSupportedError` naming the missing method or class when the browser lacks a feature, instead of an
   obscure `TypeError`.
 - The error for using an expired frame says that waiting for the browser ends the frame.
+- `InputSourceEvent#frame` is no longer reported as active after the event, nor as an animation frame.
 - `SessionManager` says so when WebXR is missing because the page was not loaded over HTTPS.
 - `Session#mode` and `Session#ended?` no longer rely on properties that `XRSession` does not have.
 - `Session#render_state` no longer returns stale values after `#update_render_state`.

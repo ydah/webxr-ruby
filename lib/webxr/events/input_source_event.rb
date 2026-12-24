@@ -15,10 +15,17 @@ module WebXR
       frame.session
     end
 
-    # Get the frame at the time of the event
+    # Get the frame at the time of the event. It provides poses, but not the viewer pose.
     # @return [Frame]
     def frame
-      @frame ||= Frame.new(js_prop(:frame), @session)
+      @frame ||= Frame.new(js_prop(:frame), @session, animation_frame: false).tap { |frame| frame.mark_inactive! if @handled }
+    end
+
+    # Mark the frame as inactive (called after the handler completes or waits)
+    # @api private
+    def mark_inactive!
+      @handled = true
+      @frame&.mark_inactive!
     end
 
     # Convenience method to get the handedness

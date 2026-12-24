@@ -16,7 +16,11 @@ module WebXR
       listeners = listeners_for(event)
       return block if listeners.key?(block)
 
-      listeners[block] = Interop.callback { |js_event| block.call(yield(js_event)) }
+      listeners[block] = Interop.function do |js_event|
+        event = nil
+        Interop.run { block.call(event = yield(js_event)) }
+        event.mark_inactive! if InputSourceEvent === event
+      end
       js_call(:addEventListener, event, listeners[block])
       block
     end

@@ -6,11 +6,12 @@ module WebXR
   class Frame < JSWrapper
     # @param js_frame [JS::Object] The XRFrame JavaScript object
     # @param session [Session, nil] The session this frame belongs to, if already wrapped
-    def initialize(js_frame, session = nil)
+    # @param animation_frame [Boolean] false for the frames of input events
+    def initialize(js_frame, session = nil, animation_frame: true)
       super(js_frame)
       @session = session
       @active = true
-      @animation_frame = true
+      @animation_frame = animation_frame
     end
 
     # Get the session this frame belongs to
@@ -227,7 +228,7 @@ module WebXR
       @active
     end
 
-    # Check if this is an animation frame
+    # Check if this is an animation frame. The frames of input events are not, and have no viewer pose.
     # @return [Boolean]
     def animation_frame?
       @animation_frame

@@ -214,6 +214,24 @@ test("reading an expired frame raises InvalidStateError") do
   end
 end
 
+test("frames of input events expire too") do
+  with_session("immersive-vr") do |session, space|
+    results = nil
+    session.on(:selectstart) do |event|
+      frame = event.frame
+      before = [frame.active?, frame.animation_frame?, event.pose(space).class]
+      sleep_ms(5)
+      error = assert_raises(WebXR::InvalidStateError) { event.pose(space) }
+      results = [before, frame.active?, error.message.include?("waits for the browser")]
+    end
+    wait_until { session.input_sources.right }
+    DEVICE[:controllers][:right].updateButtonValue("trigger", 1)
+    wait_until { results }
+    DEVICE[:controllers][:right].updateButtonValue("trigger", 0)
+    assert_equal [[true, false, WebXR::Pose], false, true], results
+  end
+end
+
 test("using a frame after waiting explains the error") do
   with_session("immersive-vr") do |session, space|
     error = nil

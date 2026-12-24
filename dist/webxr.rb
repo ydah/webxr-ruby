@@ -595,7 +595,11 @@ module WebXR
       return nil unless block
       listeners = listeners_for(event)
       return block if listeners.key?(block)
-      listeners[block] = Interop.callback { |js_event| block.call(yield(js_event)) }
+      listeners[block] = Interop.function do |js_event|
+        event = nil
+        Interop.run { block.call(event = yield(js_event)) }
+        event.mark_inactive! if InputSourceEvent === event
+      end
       js_call(:addEventListener, event, listeners[block])
       block
     end
@@ -1063,11 +1067,11 @@ module WebXR
 end
 module WebXR
   class Frame < JSWrapper
-    def initialize(js_frame, session = nil)
+    def initialize(js_frame, session = nil, animation_frame: true)
       super(js_frame)
       @session = session
       @active = true
-      @animation_frame = true
+      @animation_frame = animation_frame
     end
     def session
       @session ||= Session.new(js_prop(:session))
@@ -2311,7 +2315,11 @@ module WebXR
       frame.session
     end
     def frame
-      @frame ||= Frame.new(js_prop(:frame), @session)
+      @frame ||= Frame.new(js_prop(:frame), @session, animation_frame: false).tap { |frame| frame.mark_inactive! if @handled }
+    end
+    def mark_inactive!
+      @handled = true
+      @frame&.mark_inactive!
     end
     def handedness
       input_source.handedness
