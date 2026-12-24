@@ -62,10 +62,9 @@ draw with WebGL and react to the controllers.
 
 ## Requirements
 
-- Ruby 3.2+
-- [ruby.wasm](https://github.com/ruby/ruby.wasm) runtime (for browser execution), preferably with Ruby 4.0.
+- [ruby.wasm](https://github.com/ruby/ruby.wasm) with Ruby 3.3 or later, preferably 4.0.
   It uses about 250 MB more memory than Ruby 3.4.1, but there, using `break` or `rescue` on every frame
-  causes a `SystemStackError` every few seconds
+  causes a `SystemStackError` every few seconds. Ruby 3.2 raises that error for a few nested blocks already
 - WebXR-compatible browser, e.g. Meta Quest Browser, Chrome or Edge. Firefox and Safari do not support WebXR
 - A page loaded over HTTPS or from `localhost`. Browsers hide WebXR from other pages
 
@@ -79,8 +78,8 @@ click, so that is usually where a session is requested.
 
 Do not wait inside the block of `map`, `select`, `reject`, `to_h`, `sum`, `uniq`, `combination`,
 `transform_values`, `sub` or `gsub`: in current versions of ruby.wasm, garbage collection can then corrupt
-the result or crash the Ruby VM. Use `each` and append to an array instead. The gem logs a warning to the
-browser console when it waits in such a block.
+the result or crash the Ruby VM. Use `each` and append to an array instead. With Ruby 3.4 or later, the
+gem logs a warning to the browser console when it waits in such a block.
 
 Avoid recursion through blocks that is more than about 40 levels deep, e.g. to traverse a scene. It can
 abort the Ruby VM instead of raising a `SystemStackError`. Keep the nodes to visit in an array instead.

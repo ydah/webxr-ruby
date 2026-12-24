@@ -37,14 +37,13 @@
     <p>Examples and options from the <a href="https://github.com/ydah/webxr-ruby#readme">webxr README on main</a>. Check the <a href="https://rubygems.org/gems/webxr">published version</a> for release availability.</p>
 <h2 id="requirements">Requirements</h2>
 <ul>
-<li>Ruby 3.2+</li>
-<li><a href="https://github.com/ruby/ruby.wasm">ruby.wasm</a> runtime (for browser execution), preferably with Ruby 4.0. It uses about 250 MB more memory than Ruby 3.4.1, but there, using <code>break</code> or <code>rescue</code> on every frame causes a <code>SystemStackError</code> every few seconds</li>
+<li><a href="https://github.com/ruby/ruby.wasm">ruby.wasm</a> with Ruby 3.3 or later, preferably 4.0. It uses about 250 MB more memory than Ruby 3.4.1, but there, using <code>break</code> or <code>rescue</code> on every frame causes a <code>SystemStackError</code> every few seconds. Ruby 3.2 raises that error for a few nested blocks already</li>
 <li>WebXR-compatible browser, e.g. Meta Quest Browser, Chrome or Edge. Firefox and Safari do not support WebXR</li>
 <li>A page loaded over HTTPS or from <code>localhost</code>. Browsers hide WebXR from other pages</li>
 </ul>
 <h2 id="usage">Usage</h2>
 <p>Methods that wait for the browser, such as <code>session_supported?</code> and <code>request_session</code>, need an async context: use <code>&lt;script type=&quot;text/ruby&quot; data-eval=&quot;async&quot;&gt;</code> or <code>vm.evalAsync</code>. Blocks passed to this gem (<code>on</code>, <code>each_frame</code>, ...) can call them too. For blocks passed to other browser APIs, use <code>WebXR.callback { ... }</code>. Browsers only start immersive sessions in response to a user action such as a click, so that is usually where a session is requested.</p>
-<p>Do not wait inside the block of <code>map</code>, <code>select</code>, <code>reject</code>, <code>to_h</code>, <code>sum</code>, <code>uniq</code>, <code>combination</code>, <code>transform_values</code>, <code>sub</code> or <code>gsub</code>: in current versions of ruby.wasm, garbage collection can then corrupt the result or crash the Ruby VM. Use <code>each</code> and append to an array instead. The gem logs a warning to the browser console when it waits in such a block.</p>
+<p>Do not wait inside the block of <code>map</code>, <code>select</code>, <code>reject</code>, <code>to_h</code>, <code>sum</code>, <code>uniq</code>, <code>combination</code>, <code>transform_values</code>, <code>sub</code> or <code>gsub</code>: in current versions of ruby.wasm, garbage collection can then corrupt the result or crash the Ruby VM. Use <code>each</code> and append to an array instead. With Ruby 3.4 or later, the gem logs a warning to the browser console when it waits in such a block.</p>
 <p>Avoid recursion through blocks that is more than about 40 levels deep, e.g. to traverse a scene. It can abort the Ruby VM instead of raising a <code>SystemStackError</code>. Keep the nodes to visit in an array instead.</p>
 <h3 id="usage-1">Basic VR Session</h3>
 <pre><code class="language-ruby">require &quot;webxr&quot;
