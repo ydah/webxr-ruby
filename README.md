@@ -75,7 +75,8 @@ standard library, such as `stringio`.
 
 - [ruby.wasm](https://github.com/ruby/ruby.wasm) with Ruby 3.3 or later, preferably 4.0.
   It uses about 250 MB more memory than Ruby 3.4.1, but there, using `break` or `rescue` on every frame
-  causes a `SystemStackError` every few seconds. Ruby 3.2 raises that error for a few nested blocks already
+  causes a `SystemStackError` every few seconds, and rescuing an exception now and then can abort the Ruby VM
+  after several minutes. Ruby 3.2 raises a `SystemStackError` for a few nested blocks already
 - WebXR-compatible browser, e.g. Meta Quest Browser, Chrome or Edge. Firefox and Safari do not support WebXR
 - A page loaded over HTTPS or from `localhost`. Browsers hide WebXR from other pages
 
@@ -94,6 +95,9 @@ gem logs a warning to the browser console when it waits in such a block.
 
 Avoid recursion through blocks that is more than about 40 levels deep, e.g. to traverse a scene. It can
 abort the Ruby VM instead of raising a `SystemStackError`. Keep the nodes to visit in an array instead.
+
+Current versions of ruby.wasm do not release everything that Ruby passes to JavaScript, which adds up to
+roughly 100 MB in ten minutes of rendering. Reload the page now and then if it runs for hours.
 
 ### Basic VR Session
 
