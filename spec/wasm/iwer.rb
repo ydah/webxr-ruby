@@ -214,6 +214,30 @@ test("reading an expired frame raises InvalidStateError") do
   end
 end
 
+test("ending a session that is already ending") do
+  with_session("immersive-vr") do |session, _space|
+    # Unlike the emulator, browsers refuse to end a session twice, and take a while to end it
+    JS.eval(<<~JS).apply(session.js)
+      return (session) => {
+        const end = session.end;
+        let ending = false;
+        session.end = async () => {
+          if (ending) throw new DOMException("XRSession has already ended.", "InvalidStateError");
+          ending = true;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          return end.call(session);
+        };
+      };
+    JS
+    results = []
+    errors = capture_console_errors do
+      2.times { JS.global.setTimeout(WebXR.callback { results << [session.end_session, session.ended?] }, 0) }
+      sleep_ms(60)
+    end
+    assert_equal [[], [[nil, true], [nil, true]]], [errors, results]
+  end
+end
+
 test("frames of input events expire too") do
   with_session("immersive-vr") do |session, space|
     results = nil

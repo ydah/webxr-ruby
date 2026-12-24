@@ -127,36 +127,42 @@ module WebXR
 
     # Get the active depth sensing usage.
     # @return [String, nil]
+    # @raise [InvalidStateError] If the browser supports depth sensing but the session was requested without it
     def depth_usage
       js_string(:depthUsage)
     end
 
     # Get the active depth sensing data format.
     # @return [String, nil]
+    # @raise [InvalidStateError] If the browser supports depth sensing but the session was requested without it
     def depth_data_format
       js_string(:depthDataFormat)
     end
 
     # Get the active depth sensing type.
     # @return [String, nil]
+    # @raise [InvalidStateError] If the browser supports depth sensing but the session was requested without it
     def depth_type
       js_string(:depthType)
     end
 
     # Check whether depth sensing is active.
     # @return [Boolean, nil]
+    # @raise [InvalidStateError] If the browser supports depth sensing but the session was requested without it
     def depth_active?
       js_prop(:depthActive) && js_bool(:depthActive)
     end
 
     # Pause depth sensing if the user agent supports it.
     # @return [void]
+    # @raise [InvalidStateError] If called outside of a frame
     def pause_depth_sensing
       js_call(:pauseDepthSensing)
     end
 
     # Resume depth sensing if the user agent supports it.
     # @return [void]
+    # @raise [InvalidStateError] If called outside of a frame
     def resume_depth_sensing
       js_call(:resumeDepthSensing)
     end
@@ -346,12 +352,13 @@ module WebXR
       js_call(:cancelAnimationFrame, handle) if handle
     end
 
-    # End the XR session. Does nothing if it has already ended.
+    # End the XR session, and wait until it has ended. Does nothing if it has already ended.
     # @return [void]
     def end_session
       return if ended?
 
-      js_await(js_call(:end))
+      # Browsers refuse to end a session that is already ending
+      js_await(@ending ||= js_call(:end))
       @ended = true
       nil
     end

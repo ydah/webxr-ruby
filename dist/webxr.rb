@@ -987,7 +987,7 @@ module WebXR
     end
     def end_session
       return if ended?
-      js_await(js_call(:end))
+      js_await(@ending ||= js_call(:end))
       @ended = true
       nil
     end
