@@ -15,7 +15,8 @@ module WebXR
       frame.session
     end
 
-    # Get the frame at the time of the event. It provides poses, but not the viewer pose.
+    # Get the frame at the time of the event. It provides poses and hit test results, but not the
+    # viewer pose, depth information or light estimate, which need a frame of Session#each_frame.
     # @return [Frame]
     def frame
       @frame ||= Frame.new(js_prop(:frame), @session, animation_frame: false).tap { |frame| frame.mark_inactive! if @handled }

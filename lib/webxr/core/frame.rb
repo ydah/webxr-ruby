@@ -228,7 +228,7 @@ module WebXR
       @active
     end
 
-    # Check if this is an animation frame. The frames of input events are not, and have no viewer pose.
+    # Check if this is an animation frame. The frames of input events are not.
     # @return [Boolean]
     def animation_frame?
       @animation_frame

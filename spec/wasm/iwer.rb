@@ -220,15 +220,16 @@ test("frames of input events expire too") do
     session.on(:selectstart) do |event|
       frame = event.frame
       before = [frame.active?, frame.animation_frame?, event.pose(space).class]
+      viewer_pose_error = assert_raises(WebXR::InvalidStateError) { frame.viewer_pose(space) }
       sleep_ms(5)
       error = assert_raises(WebXR::InvalidStateError) { event.pose(space) }
-      results = [before, frame.active?, error.message.include?("waits for the browser")]
+      results = [before, frame.active?, *[viewer_pose_error, error].map { |e| e.message.include?("waits for the browser") }]
     end
     wait_until { session.input_sources.right }
     DEVICE[:controllers][:right].updateButtonValue("trigger", 1)
     wait_until { results }
     DEVICE[:controllers][:right].updateButtonValue("trigger", 0)
-    assert_equal [[true, false, WebXR::Pose], false, true], results
+    assert_equal [[true, false, WebXR::Pose], false, false, true], results
   end
 end
 

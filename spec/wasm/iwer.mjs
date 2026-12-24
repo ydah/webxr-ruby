@@ -32,4 +32,24 @@ export function install() {
   globalThis.device = new XRDevice(metaQuest3, { stereoEnabled: true });
   globalThis.device.installRuntime({ forceInstall: true });
   globalThis.device.installSEM(Room);
+  rejectViewerPosesInInputEvents();
+}
+
+// The emulator passes the animation frame to input events, whereas browsers pass one without a viewer pose
+function rejectViewerPosesInInputEvents() {
+  const { dispatchEvent } = XRSession.prototype;
+  const { getViewerPose } = XRFrame.prototype;
+  let eventFrame = null;
+  XRSession.prototype.dispatchEvent = function (event) {
+    eventFrame = event.frame;
+    try {
+      return dispatchEvent.call(this, event);
+    } finally {
+      eventFrame = null;
+    }
+  };
+  XRFrame.prototype.getViewerPose = function (space) {
+    if (this === eventFrame) throw new DOMException("getViewerPose can only be called on XRFrame objects passed to XRSession.requestAnimationFrame callbacks.", "InvalidStateError");
+    return getViewerPose.call(this, space);
+  };
 }
