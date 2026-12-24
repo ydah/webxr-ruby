@@ -19,14 +19,14 @@ module WebXR
       end
 
       # Register a callback for select events
-      # @yield [InputSource, InputSourceEvent, Pose] Called on select
+      # @yield [InputSource, InputSourceEvent, (Pose, nil)] Called on select. The pose is nil while tracking is lost
       # @return [Proc, nil] The handler, to be passed to Session#off
       def on_select(&block)
         on_input(:select, block)
       end
 
       # Register a callback for squeeze events
-      # @yield [InputSource, InputSourceEvent, Pose] Called on squeeze
+      # @yield [InputSource, InputSourceEvent, (Pose, nil)] Called on squeeze. The pose is nil while tracking is lost
       # @return [Proc, nil] The handler, to be passed to Session#off
       def on_squeeze(&block)
         on_input(:squeeze, block)
