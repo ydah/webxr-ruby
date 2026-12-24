@@ -29,9 +29,9 @@ Or install it directly:
 gem install webxr
 ```
 
-The gem runs inside the browser, so it has to be available to ruby.wasm. Either package it into a
-`.wasm` file with [ruby_wasm](https://github.com/ruby/ruby.wasm#gem-extension-support), or load the
-single-file version, [dist/webxr.rb](dist/webxr.rb), with a script tag. This page needs no build step:
+The gem runs inside the browser, so it has to be available to ruby.wasm. Either load the
+single-file version, [dist/webxr.rb](dist/webxr.rb), with a script tag, or package the gem into a `.wasm`
+file, see below. This page needs no build step:
 
 ```html
 <!DOCTYPE html>
@@ -59,6 +59,17 @@ single-file version, [dist/webxr.rb](dist/webxr.rb), with a script tag. This pag
 
 Replace `main` with a commit hash to pin the version. [examples/cubes.rb](examples/cubes.rb) shows how to
 draw with WebGL and react to the controllers.
+
+To package the gem into a `.wasm` file instead, add `gem "ruby_wasm"` to your Gemfile as well. The first
+build takes several minutes:
+
+```bash
+bundle exec rbwasm build --ruby-version 4.0 --build-profile minimal -o app.wasm
+```
+
+Load `app.wasm` like `ruby.wasm` in the example under [Performance](#performance), but replace
+`vm.eval(webxr)` with `vm.eval('require "/bundle/setup"')`. The minimal profile leaves out parts of the
+standard library, such as `stringio`.
 
 ## Requirements
 
