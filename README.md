@@ -57,8 +57,7 @@ file, see below. This page needs no build step:
 </script>
 ```
 
-Replace `main` with a commit hash to pin the version. [examples/cubes.rb](examples/cubes.rb) shows how to
-draw with WebGL and react to the controllers.
+[examples/cubes.rb](examples/cubes.rb) shows how to draw with WebGL and react to the controllers.
 
 To package the gem into a `.wasm` file instead, add `gem "ruby_wasm"` to your Gemfile as well. The first
 build takes several minutes:
