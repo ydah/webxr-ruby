@@ -54,3 +54,7 @@ jobs:
         run: npm test
         env:
           RUBY_WASM: latest
+      - name: Run tests in the oldest supported Ruby
+        run: npm test
+        env:
+          RUBY_WASM: "3.3"

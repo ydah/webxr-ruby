@@ -8,6 +8,7 @@
   "devDependencies": {
     "iwer": "2.9.2",
     "ruby-wasm": "npm:@ruby/3.4-wasm-wasi@2.8.1",
+    "ruby-wasm-3.3": "npm:@ruby/3.3-wasm-wasi@2.10.1",
     "ruby-wasm-latest": "npm:@ruby/4.0-wasm-wasi@2.10.1",
     "wasm-wasi": "npm:@ruby/wasm-wasi@2.8.1",
     "wasm-wasi-latest": "npm:@ruby/wasm-wasi@2.10.1"

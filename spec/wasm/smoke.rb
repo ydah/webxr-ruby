@@ -224,7 +224,7 @@ test("a NoMethodError in a synchronously called callback is logged") do
     JS.eval("return (callback) => callback()").apply(WebXR.callback { nil.unknown })
   end
   assert_equal 1, messages.size
-  assert_equal true, messages.first.include?("undefined method 'unknown' for nil")
+  assert_equal true, messages.first.match?(/undefined method ['`]unknown' for nil/)
 end
 
 def objects_retained
@@ -363,8 +363,10 @@ test("waiting in a block where ruby.wasm can corrupt the result logs a warning")
   ensure
     JS.eval("console.warn = globalThis.originalWarn")
   end
-  assert_equal 1, warnings[:length].to_i
-  assert_equal true, warnings[0].to_s.include?("in the block of Array#map can corrupt the result")
+  # Older versions do not tell the class of the methods in a backtrace
+  expected = RUBY_VERSION >= "3.4" ? 1 : 0
+  assert_equal expected, warnings[:length].to_i
+  assert_equal expected == 1, warnings[0].to_s.include?("in the block of Array#map can corrupt the result")
 end
 
 test("SessionManager explains why WebXR is missing") do
