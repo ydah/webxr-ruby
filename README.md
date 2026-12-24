@@ -373,4 +373,4 @@ The gem is available as open source under the terms of the [MIT License](LICENSE
 - [WebXR Device API Specification](https://www.w3.org/TR/webxr/)
 - [MDN WebXR Documentation](https://developer.mozilla.org/en-US/docs/Web/API/WebXR_Device_API)
 - [ruby.wasm](https://github.com/ruby/ruby.wasm)
-- [Immersive Web Emulator](https://github.com/nickolinko/webxr-emulator-extension) - Browser extension for testing
+- [Immersive Web Emulator](https://chromewebstore.google.com/detail/immersive-web-emulator/cgffilbpcibhmcfbgggfhfolhkfbhmik) - Browser extension for testing
