@@ -254,7 +254,7 @@ pose.transform.forward                         # unit vector the pose is facing
 
   const [module, webxr] = await Promise.all([
     WebAssembly.compileStreaming(fetch(&quot;https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/ruby.wasm&quot;)),
-    fetch(&quot;https://cdn.jsdelivr.net/gh/ydah/webxr-ruby@main/dist/webxr.rb&quot;).then((response) =&gt; response.text())
+    fetch(&quot;https://cdn.jsdelivr.net/gh/ydah/webxr-ruby@v0.2.0/dist/webxr.rb&quot;).then((response) =&gt; response.text())
   ]);
   const { vm } = await DefaultRubyVM(module);
   vm.eval(webxr);

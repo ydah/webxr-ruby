@@ -36,7 +36,7 @@ file, see below. This page needs no build step:
 ```html
 <!DOCTYPE html>
 <script src="https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/browser.script.iife.js"></script>
-<script type="text/ruby" src="https://cdn.jsdelivr.net/gh/ydah/webxr-ruby@main/dist/webxr.rb"></script>
+<script type="text/ruby" src="https://cdn.jsdelivr.net/gh/ydah/webxr-ruby@v0.2.0/dist/webxr.rb"></script>
 <button id="start">Enter VR</button>
 <canvas id="canvas"></canvas>
 <script type="text/ruby" data-eval="async">
@@ -360,7 +360,7 @@ download from 8 MB to 4 MB, and requires Ruby 4.0:
 
   const [module, webxr] = await Promise.all([
     WebAssembly.compileStreaming(fetch("https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/ruby.wasm")),
-    fetch("https://cdn.jsdelivr.net/gh/ydah/webxr-ruby@main/dist/webxr.rb").then((response) => response.text())
+    fetch("https://cdn.jsdelivr.net/gh/ydah/webxr-ruby@v0.2.0/dist/webxr.rb").then((response) => response.text())
   ]);
   const { vm } = await DefaultRubyVM(module);
   vm.eval(webxr);
