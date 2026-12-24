@@ -54,6 +54,11 @@ jobs:
         run: npm test
         env:
           RUBY_WASM: latest
+      - name: Run tests without the standard library
+        run: npm test
+        env:
+          RUBY_WASM: latest
+          RUBY_WASM_FILE: ruby.wasm
       - name: Run tests in the oldest supported Ruby
         run: npm test
         env:

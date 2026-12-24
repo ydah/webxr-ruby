@@ -336,6 +336,26 @@ Every property read crosses the Ruby/JavaScript boundary, so avoid it in the ren
 - Use `frame.hand_joints` instead of calling `frame.joint_pose` for each joint, and `frame.body_joints`
   instead of calling `frame.pose` for each joint of a body.
 
+If your code does not need the standard library of Ruby, the page loads faster without it. This halves the
+download from 8 MB to 4 MB, and requires Ruby 4.0:
+
+```html
+<script type="module">
+  import { DefaultRubyVM } from "https://cdn.jsdelivr.net/npm/@ruby/wasm-wasi@2.10.1/dist/browser/+esm";
+
+  const [module, webxr] = await Promise.all([
+    WebAssembly.compileStreaming(fetch("https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/ruby.wasm")),
+    fetch("https://cdn.jsdelivr.net/gh/ydah/webxr-ruby@main/dist/webxr.rb").then((response) => response.text())
+  ]);
+  const { vm } = await DefaultRubyVM(module);
+  vm.eval(webxr);
+  await vm.evalAsync(document.getElementById("app").textContent);
+</script>
+<script type="text/plain" id="app">
+  # Your Ruby code
+</script>
+```
+
 ## Development
 
 ```bash

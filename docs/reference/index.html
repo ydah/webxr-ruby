@@ -247,6 +247,22 @@ pose.transform.forward                         # unit vector the pose is facing
 <li>Keep hold of poses, views and transforms within a frame. They cache their matrices, but <code>frame.viewer_pose</code> returns a new object each time.</li>
 <li>Use <code>frame.hand_joints</code> instead of calling <code>frame.joint_pose</code> for each joint, and <code>frame.body_joints</code> instead of calling <code>frame.pose</code> for each joint of a body.</li>
 </ul>
+<p>If your code does not need the standard library of Ruby, the page loads faster without it. This halves the download from 8 MB to 4 MB, and requires Ruby 4.0:</p>
+<pre><code class="language-html">&lt;script type=&quot;module&quot;&gt;
+  import { DefaultRubyVM } from &quot;https://cdn.jsdelivr.net/npm/@ruby/wasm-wasi@2.10.1/dist/browser/+esm&quot;;
+
+  const [module, webxr] = await Promise.all([
+    WebAssembly.compileStreaming(fetch(&quot;https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/ruby.wasm&quot;)),
+    fetch(&quot;https://cdn.jsdelivr.net/gh/ydah/webxr-ruby@main/dist/webxr.rb&quot;).then((response) =&gt; response.text())
+  ]);
+  const { vm } = await DefaultRubyVM(module);
+  vm.eval(webxr);
+  await vm.evalAsync(document.getElementById(&quot;app&quot;).textContent);
+&lt;/script&gt;
+&lt;script type=&quot;text/plain&quot; id=&quot;app&quot;&gt;
+  # Your Ruby code
+&lt;/script&gt;
+</code></pre>
 <h2 id="resources">Resources</h2>
 <ul>
 <li><a href="https://www.w3.org/TR/webxr/">WebXR Device API Specification</a></li>
