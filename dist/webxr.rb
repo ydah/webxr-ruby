@@ -458,6 +458,9 @@ module WebXR
             w: w * o.w - x * o.x - y * o.y - z * o.z
           });
         },
+        pressed(source) {
+          return Array.from(source.gamepad?.buttons ?? []).reduce((bits, { pressed }, i) => pressed ? bits | 1 << i : bits, 0);
+        },
         // ruby.wasm never releases the arguments it passes to a Proc, so the Proc fetches them itself
         function(handler) {
           return (...args) => {
@@ -494,6 +497,9 @@ module WebXR
       end
       def multiply(first, second)
         helpers.call(:multiply, first, second)
+      end
+      def pressed_buttons(source)
+        helpers.call(:pressed, source).to_i
       end
       def object_id_of(js_object)
         @object_ids ||= JS.global[:WeakMap].new
@@ -3173,10 +3179,11 @@ module WebXR
       end
       def each_button_press
         previous = @pressed_buttons
-        current = @session.input_sources.to_h { |source| [source, pressed_buttons(source)] }
+        current = @session.input_sources.to_h { |source| [source, Interop.pressed_buttons(source.js)] }
         @pressed_buttons = current
-        current.each do |source, indexes|
-          (indexes - previous.fetch(source, indexes)).each { |index| yield source, index }
+        current.each do |source, buttons|
+          pressed = buttons & ~previous.fetch(source, buttons)
+          pressed.bit_length.times { |index| yield source, index if pressed[index] == 1 }
         end
         nil
       end
@@ -3194,10 +3201,6 @@ module WebXR
         @session.on(event_type) do |event|
           block.call(event.input_source, event, event.pose(@reference_space))
         end
-      end
-      def pressed_buttons(source)
-        buttons = source.gamepad&.buttons || []
-        buttons.each_index.select { |index| buttons[index].pressed? }
       end
       def button_state(button)
         { pressed: button&.pressed?, touched: button&.touched?, value: button&.value || 0.0 }

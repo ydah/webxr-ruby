@@ -103,10 +103,11 @@ module WebXR
       # @return [void]
       def each_button_press
         previous = @pressed_buttons
-        current = @session.input_sources.to_h { |source| [source, pressed_buttons(source)] }
+        current = @session.input_sources.to_h { |source| [source, Interop.pressed_buttons(source.js)] }
         @pressed_buttons = current
-        current.each do |source, indexes|
-          (indexes - previous.fetch(source, indexes)).each { |index| yield source, index }
+        current.each do |source, buttons|
+          pressed = buttons & ~previous.fetch(source, buttons)
+          pressed.bit_length.times { |index| yield source, index if pressed[index] == 1 }
         end
         nil
       end
@@ -135,11 +136,6 @@ module WebXR
         @session.on(event_type) do |event|
           block.call(event.input_source, event, event.pose(@reference_space))
         end
-      end
-
-      def pressed_buttons(source)
-        buttons = source.gamepad&.buttons || []
-        buttons.each_index.select { |index| buttons[index].pressed? }
       end
 
       def button_state(button)

@@ -38,6 +38,9 @@ module WebXR
             w: w * o.w - x * o.x - y * o.y - z * o.z
           });
         },
+        pressed(source) {
+          return Array.from(source.gamepad?.buttons ?? []).reduce((bits, { pressed }, i) => pressed ? bits | 1 << i : bits, 0);
+        },
         // ruby.wasm never releases the arguments it passes to a Proc, so the Proc fetches them itself
         function(handler) {
           return (...args) => {
@@ -95,6 +98,12 @@ module WebXR
       # @return [JS::Object] XRRigidTransform
       def multiply(first, second)
         helpers.call(:multiply, first, second)
+      end
+
+      # @param source [JS::Object] XRInputSource
+      # @return [Integer] The pressed buttons of its gamepad, one bit for each
+      def pressed_buttons(source)
+        helpers.call(:pressed, source).to_i
       end
 
       # Identity of a JS object, stable for as long as the object lives.
